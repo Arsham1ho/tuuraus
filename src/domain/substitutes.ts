@@ -28,6 +28,7 @@ export interface Candidate {
   start: number;
   shift: number; // minutes, + later, - earlier
   km: number; // drive from the previous place
+  from: Point; // where the cleaner drives from
   knows: number; // earlier visits in this home
   weekHours: number; // already planned this week
   score: number;
@@ -158,7 +159,7 @@ export function evaluate(world: World, visit: Visit, cleaner: Cleaner, date = vi
   if (customer.access === "avain toimistolla") reasons.push({ code: "key" });
 
   return {
-    ok: true, cleaner, start: slot.start, shift, km, knows, weekHours: hours,
+    ok: true, cleaner, start: slot.start, shift, km, from: slot.from, knows, weekHours: hours,
     score: Math.round(score), reasons, needsCustomerConfirm,
   };
 }
@@ -169,10 +170,10 @@ export interface Ranking {
 }
 
 /** Everyone except the cleaner who is already on the visit, best first. */
-export function rankSubstitutes(world: World, visit: Visit, date = visit.date): Ranking {
+export function rankSubstitutes(world: World, visit: Visit, date = visit.date, w: Weights = WEIGHTS): Ranking {
   const evals = world.cleaners
     .filter((c) => c.id !== visit.cleanerId)
-    .map((c) => evaluate(world, visit, c, date));
+    .map((c) => evaluate(world, visit, c, date, w));
   const candidates = evals.filter((e): e is Candidate => e.ok).sort((a, b) => b.score - a.score || a.cleaner.name.localeCompare(b.cleaner.name));
   const rejected = evals.filter((e): e is Rejection => !e.ok);
   return { candidates, rejected };

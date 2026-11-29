@@ -12,7 +12,10 @@ export type LogEvent =
   | { k: "undo"; cleaner: string; back: number }
   | { k: "assign"; customer: string; date: string; cleaner: string; start: number; confirm: boolean }
   | { k: "resched"; customer: string; from: string; to: string; start: number; cleaner: string }
-  | { k: "sent"; customer: string };
+  | { k: "sent"; customer: string }
+  | { k: "auto"; date: string; assigned: number; left: number }
+  | { k: "confirmed"; customer: string }
+  | { k: "declined"; customer: string };
 
 export type ErrorEvent =
   | { k: "cannot"; cleaner: string; reason: RejectReason }
@@ -151,12 +154,26 @@ const fi = {
   sickOn: (d: string) => `Sairas ${d}`,
   sickTwo: (a: string, b: string) => `Sairas ${a} ja ${b}`,
   sickHint: "Käynnit avautuvat tuurattaviksi, ja jokaiselle haetaan tuuraaja.",
-  sickNote: (name: string, d: string) => `${first(name)} on merkitty sairaaksi ${d}.`,
+  sickNote: (name: string, d: string) => `${first(name)} on merkitty sairaaksi ${d}`,
   undo: "Peru sairausmerkintä",
   undoHint: "Avoimet käynnit palaavat hänelle. Jo tuuratut käynnit pysyvät tuuraajalla.",
   visitsOn: (d: string) => `Käynnit ${d}`,
   noVisits: "Ei käyntejä tänä päivänä.",
   coveredBy: (name: string) => `tuuraa ${first(name)}`,
+  autoFill: "Täytä automaattisesti",
+  autoFillHint: "Valitsee jokaiselle avoimelle käynnille parhaan tuuraajan, vaikeimmat ensin. Voit muuttaa valintoja jälkikäteen.",
+  customerConfirmed: "Asiakas vahvisti",
+  customerDeclined: "Asiakas ei hyväksy",
+  howScore: "Miten pisteet lasketaan?",
+  scoreIntro: "Kovat säännöt karsivat ensin ne, jotka eivät voi tulla: poissaolo, osaaminen, allergia, viikkotunnit ja vapaa aika ajomatkoineen. Muut saavat pisteitä alla olevista asioista. Painot ovat liiketoimintapäätös: säädä niitä ja katso, miten järjestys muuttuu.",
+  wKnows: "Tuntee kodin",
+  wDrive: "Lyhyt ajomatka",
+  wStart: "Aloitus ennallaan",
+  wHours: "Tasainen tuntikuorma",
+  upTo: (n: number) => `enintään ${n} p`,
+  resetWeights: "Palauta oletuspainot",
+  mapAria: (d: string) => `Kartta: asiakas ${d} ja tuuraajien ajomatkat`,
+  mapCaption: "Kaavamainen kartta demon koordinaateista. Viiva näyttää, mistä tuuraaja ajaa.",
 };
 
 type Dict = typeof fi;
@@ -264,6 +281,20 @@ const en: Dict = {
   visitsOn: (d) => `Visits ${d}`,
   noVisits: "No visits on this day.",
   coveredBy: (name) => `covered by ${first(name)}`,
+  autoFill: "Auto-fill",
+  autoFillHint: "Picks the best substitute for every open visit, hardest first. You can change the choices afterwards.",
+  customerConfirmed: "Customer confirmed",
+  customerDeclined: "Customer declined",
+  howScore: "How is the score calculated?",
+  scoreIntro: "Hard rules first remove those who cannot come: absence, skills, allergies, weekly hours and free time including travel. The rest get points for the things below. The weights are a business decision: adjust them and watch the order change.",
+  wKnows: "Knows the home",
+  wDrive: "Short drive",
+  wStart: "Start time unchanged",
+  wHours: "Even workload",
+  upTo: (n) => `up to ${n} pts`,
+  resetWeights: "Reset default weights",
+  mapAria: (d) => `Map: customer in ${d} and the substitutes' drives`,
+  mapCaption: "Schematic map drawn from the demo coordinates. Each line shows where a substitute drives from.",
 };
 
 /* ---------- text builders ---------- */
@@ -301,7 +332,7 @@ export function makeT(lang: Lang) {
     switch (e.k) {
       case "sick": {
         const span = e.from === e.to ? date(e.from) : `${date(e.from)}–${date(e.to)}`;
-        return lang === "fi" ? `${e.cleaner} merkitty sairaaksi ${span}. ${e.opened} käyntiä avattiin tuurattavaksi.` : `${e.cleaner} marked sick ${span}. ${e.opened} visits opened for a substitute.`;
+        return lang === "fi" ? `${e.cleaner} merkitty sairaaksi ${span} ${e.opened} käyntiä avattiin tuurattavaksi.` : `${e.cleaner} marked sick ${span}. ${e.opened} visits opened for a substitute.`;
       }
       case "undo":
         return lang === "fi" ? `${e.cleaner}: sairausmerkintä peruttu. ${e.back} avointa käyntiä palasi hänelle; jo tuuratut käynnit pysyvät ennallaan.` : `${e.cleaner}: sick mark undone. ${e.back} open visits went back to them; visits already covered stay as they are.`;
@@ -313,6 +344,14 @@ export function makeT(lang: Lang) {
         return lang === "fi" ? `${e.customer}: käynti siirretty ${date(e.from)} → ${date(e.to)} klo ${time(e.start)}, ${e.cleaner}. Odottaa asiakkaan vahvistusta.` : `${e.customer}: visit moved ${date(e.from)} → ${date(e.to)} at ${time(e.start)}, ${e.cleaner}. Awaiting customer confirmation.`;
       case "sent":
         return lang === "fi" ? `Viesti asiakkaalle ${e.customer} merkitty lähetetyksi.` : `Message to ${e.customer} marked as sent.`;
+      case "auto":
+        return lang === "fi"
+          ? `Automaattinen täyttö ${date(e.date)}: ${e.assigned} käynnille valittiin tuuraaja${e.left ? `, ${e.left} tarvitsee uuden ajan` : ""}.`
+          : `Auto-fill ${date(e.date)}: ${e.assigned} ${e.assigned === 1 ? "visit got" : "visits got"} a substitute${e.left ? `, ${e.left} ${e.left === 1 ? "needs" : "need"} a new time` : ""}.`;
+      case "confirmed":
+        return lang === "fi" ? `${e.customer} vahvisti uuden ajan.` : `${e.customer} confirmed the new time.`;
+      case "declined":
+        return lang === "fi" ? `${e.customer} ei hyväksynyt muutosta. Käynti palasi avoimeksi.` : `${e.customer} declined the change. The visit is open again.`;
     }
   };
 

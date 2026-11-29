@@ -151,6 +151,11 @@ function Planner({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) 
             : <span className="pill ok"><Icon name="check" size={14} />{t.allCovered}</span>}
           {confirmPending > 0 && <span className="pill warn"><Icon name="clock" size={14} />{t.confirmPending(confirmPending)}</span>}
           <span className="pill quiet"><Icon name="user" size={14} />{t.working(working, world.cleaners.length)}</span>
+          {openToday.length > 1 && (
+            <button type="button" className="btn primary sm" title={t.autoFillHint} onClick={() => { dispatch({ type: "autoAssign", date }); setSelection(null); }}>
+              {t.autoFill}
+            </button>
+          )}
         </div>
       </div>
 
@@ -178,7 +183,7 @@ function Planner({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) 
             <button type="button" className="link back" onClick={() => setSelection(null)}><Icon name="left" size={14} />{t.queue}</button>
           )}
           {visit ? (
-            <VisitPanel key={visit.id + visit.status} world={world} visit={visit} dispatch={dispatch}
+            <VisitPanel key={visit.id + visit.status} world={world} weights={state.weights} visit={visit} dispatch={dispatch}
               onOpenCleaner={(id) => setSelection({ kind: "cleaner", id })} onShowMessages={showMessages} />
           ) : cleaner ? (
             <CleanerPanel key={cleaner.id} world={world} cleaner={cleaner} date={date} dispatch={dispatch} onOpenVisit={openVisit} />
@@ -188,6 +193,12 @@ function Planner({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) 
                 <h2>{t.queue}</h2>
                 <p className="p-sub">{openAll.length ? t.queueSub(openAll.length) : t.queueNone}</p>
               </header>
+              {openToday.length > 1 && (
+                <div className="autofill">
+                  <button type="button" className="btn primary block-btn" onClick={() => dispatch({ type: "autoAssign", date })}>{t.autoFill}</button>
+                  <p className="hint">{t.autoFillHint}</p>
+                </div>
+              )}
               {openAll.length === 0 ? (
                 <div className="empty">
                   <span className="empty-icon"><Icon name="check" size={20} /></span>

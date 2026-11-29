@@ -26,3 +26,4 @@ dist-ssr
 # test output
 playwright-report
 test-results
+.vercel

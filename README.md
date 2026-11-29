@@ -12,6 +12,8 @@ Selaimessa toimiva minidemo siivousyrityksen päivittäiseen työnjohtoon. Tehty
 4. Avaa **Lindholm** (ikkunanpesu, koira): sopivaa tuuraajaa ei ole, joten järjestelmä ehdottaa uutta aikaa.
 5. Katso **asiakasviestit** ja **tapahtumaloki**. **Palauta esimerkkidata** aloittaa alusta.
 
+Kokeile myös: **Täytä automaattisesti** (kaikki avoimet käynnit kerralla), **Asiakas vahvisti / ei hyväksy**, **Miten pisteet lasketaan?** (painojen säätö) sekä kielivalinta **FI / EN**.
+
 ## Käynnistys
 
 ```bash
@@ -29,12 +31,13 @@ Vaatii Node.js 20 tai uudemman.
 
 Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän sairastuu aamulla, työvuorosuunnittelijan pitää nopeasti löytää jokaiselle hänen käynnilleen tuuraaja: jolla on vapaata aikaa ajomatkat huomioiden, oikea osaaminen (esim. ikkunanpesu) eikä allergiaa asiakkaan lemmikeille, ja mieluiten joka tuntee kodin ja on lähellä. Lisäksi asiakkaalle pitää ilmoittaa muutoksesta. Demo tekee haun, perustelee jokaisen ehdotuksen ja tekee asiakasviestin luonnoksen.
 
-**Työnkulku:** päivänäkymä → siivooja sairaaksi → avoimet käynnit → ehdotetut tuuraajat perusteluineen → valinta yhdellä klikkauksella → asiakasviestin luonnos → tapahtumaloki.
+**Työnkulku:** päivänäkymä → siivooja sairaaksi → avoimet käynnit → ehdotetut tuuraajat perusteluineen ja kartalla → valinta yhdellä klikkauksella tai kaikki kerralla automaattisesti → asiakasviestin luonnos → asiakkaan vahvistus → tapahtumaloki.
 
 **Poikkeustilanteet:**
 - **Sopivaa tuuraajaa ei löydy:** järjestelmä ehdottaa uutta aikaa seuraaville arkipäiville klo 8–18, ohittaa viikonloput ja pyhäpäivät ja suosii vakiosiivoojaa.
 - **Aloitus siirtyy yli 30 min:** käynti merkitään asiakkaan vahvistettavaksi, ja viesti pyytää vahvistamaan ajan ja oven avauksen.
 - **Käsin valittu siivooja ei sovi:** säännöt tarkistetaan myös tallennettaessa, ja syy näytetään (esim. "Allergia: koira").
+- **Asiakas ei hyväksy muutosta:** käynti palaa avoimeksi alkuperäiseen aikaansa, ja sille voi valita uuden ratkaisun.
 - **Siivooja paraneekin:** sairausmerkinnän voi perua; avoimet käynnit palaavat hänelle, jo tuuratut pysyvät tuuraajalla.
 
 ## Tärkeimmät valinnat
@@ -43,13 +46,16 @@ Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän saira
 - **Säännöt julkisten sopimusehtojen mukaan:** työaika arkisin 8–18, ei pyhäpäiviä, aloitusajassa 30 min liukuma.
 - **Liiketoimintalogiikka erillään käyttöliittymästä** puhtaina TypeScript-funktioina (`src/domain/`). Ne voi testata ilman käyttöliittymää ja siirtää sellaisenaan palvelimelle.
 - **React + TypeScript + Vite**, ei taustajärjestelmää eikä kirjautumista: esimerkkidata syntyy selaimessa, tila tallentuu selaimen muistiin ja palautusnappi aloittaa alusta. Arvioija pääsee kokeilemaan heti.
+- **Automaattinen täyttö käy vaikeimmat käynnit ensin** (vähiten mahdollisia tuuraajia), jotta helppo käynti ei vie ainoaa vaihtoehtoa vaikealta. Jokaisen valinnan jälkeen muut pisteytetään uudelleen.
+- **Painot ovat säädettävissä näkymästä**, ja järjestys päivittyy heti. Säännöt omistaa suunnittelija, ei koodi.
+- **Kartta piirretään demon omista koordinaateista** ilman karttapalvelua, joten tietoa ei lähde selaimesta.
 - **Kaksi kieltä (FI/EN):** logiikka palauttaa perustelut koodeina, ja käyttöliittymä muuttaa ne tekstiksi valitulla kielellä. Sama koskee asiakasviestejä ja tapahtumalokia.
 - **Ajomatka arvioidaan** linnuntienä × 1,3, keskinopeus 30 km/h, vähintään 10 min siirtymä.
 
 ## Testaus
 
-- **22 yksikkötestiä (Vitest)** säännöille ja käännöksille: poissa oleva ei saa ehdotusta, allergia estää, ikkunanpesu vain koulutetuille, ajomatka huomioidaan, viikkotunnit eivät ylity, ei päällekkäisyyksiä, kodin tunteva sijoittuu korkeammalle, 30 min raja, uusi aika ei osu viikonloppuun, pyhäpäivään tai klo 8–18 ulkopuolelle.
-- **3 selaintestiä (Playwright):** koko työnkulku kaikkine poikkeuksineen, tilan säilyminen ja palautus sekä kielen vaihto.
+- **26 yksikkötestiä (Vitest)** säännöille, automaattiselle täytölle, painoille ja käännöksille: poissa oleva ei saa ehdotusta, allergia estää, ikkunanpesu vain koulutetuille, ajomatka huomioidaan, viikkotunnit eivät ylity, ei päällekkäisyyksiä, kodin tunteva sijoittuu korkeammalle, 30 min raja, uusi aika ei osu viikonloppuun, pyhäpäivään tai klo 8–18 ulkopuolelle.
+- **5 selaintestiä (Playwright):** koko työnkulku kaikkine poikkeuksineen, automaattinen täyttö ja asiakkaan vastaus, painojen säätö, tilan säilyminen ja palautus sekä kielen vaihto.
 - **Käsin:** puhelimen ja tietokoneen näytöllä, näppäimistöllä, sivun päivitys.
 - Käytin tekoälytyökalua (Claude Code) koodin kirjoittamisen apuna. Määrittelin säännöt itse, luin koodin ja varmistin toiminnan testeillä sekä käymällä jokaisen näkymän läpi.
 
@@ -60,7 +66,7 @@ Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän saira
 - Kirjautuminen ja roolit, oikea tietokanta ja integraatio toiminnanohjausjärjestelmän kalentereihin.
 - Viestien oikea lähetys (nyt luonnos, jonka voi kopioida).
 - Lomat ja useamman päivän poissaolot suunnitellusti etukäteen, ei vain sairastumiset.
-- Painojen säätö näkymästä yhdessä suunnittelijan kanssa.
+- Painojen tallennus yrityksen asetuksiksi (nyt ne tallentuvat vain selaimeen).
 
 ## Rakenne
 

@@ -229,7 +229,7 @@ b { font-weight: 600; }
 .stack { display: flex; flex-direction: column; gap: var(--s2); }
 
 .cands { display: grid; gap: var(--s3); }
-.cand { display: grid; gap: var(--s3); padding: var(--s4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.cand { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); padding: var(--s4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
 .cand.top { border-color: #bcd0f6; box-shadow: 0 0 0 3px var(--accent-soft); }
 .cand-head { display: flex; align-items: center; gap: var(--s3); }
 .cand-title { flex: 1; display: flex; flex-direction: column; min-width: 0; }
@@ -280,6 +280,33 @@ b { font-weight: 600; }
 
 .empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); padding: var(--s4) 0; font-size: var(--fs-md); }
 .empty-icon { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--good-soft); color: var(--good); margin-bottom: var(--s1); }
+
+/* ---------- new: auto-fill, reply, weights, map ---------- */
+.btn.sm { min-height: 30px; padding: 0 12px; font-size: var(--fs-sm); border-radius: 99px; }
+.autofill { display: grid; gap: 6px; padding: var(--s3); border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line-2); }
+.callout-body { display: grid; gap: var(--s3); }
+.callout-body .actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.callout-body .btn.ghost { color: var(--warn); }
+.weights { display: grid; gap: var(--s3); margin-top: var(--s3); }
+.w-row { display: grid; gap: 4px; font-size: var(--fs-sm); }
+.w-label { display: flex; justify-content: space-between; font-weight: 550; color: var(--ink-2); }
+.w-label .muted { font-weight: 400; font-variant-numeric: tabular-nums; }
+.w-row input[type="range"] { width: 100%; accent-color: var(--accent); }
+.weights .link:disabled { color: var(--muted); cursor: default; text-decoration: none; }
+.minimap { margin: 0; display: grid; gap: 6px; }
+.minimap svg { width: 100%; height: auto; display: block; }
+.minimap figcaption { font-size: var(--fs-xs); color: var(--muted); }
+.mm-bg { fill: var(--surface-2); stroke: var(--line-2); }
+.mm-district circle { fill: #c3cad4; }
+.mm-district text { font-size: 9px; fill: #8a94a3; }
+.mm-cand line { stroke: #9aa5b4; stroke-width: 1.5; stroke-dasharray: 4 3; }
+.mm-cand.top line { stroke: var(--accent); stroke-dasharray: none; stroke-width: 2; }
+.mm-cand > circle { stroke-width: 1.5; }
+.mm-ini { font-size: 8.5px; font-weight: 700; text-anchor: middle; }
+.mm-label { font-size: 10px; font-weight: 600; fill: var(--ink-2); paint-order: stroke; stroke: var(--surface-2); stroke-width: 3px; }
+.mm-cand.top .mm-label { fill: var(--accent); }
+.mm-home circle { fill: var(--ink); }
+.mm-home path { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- activity ---------- */
 .activity { padding: 0 var(--s5) var(--s5); }

@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { nextFreeSlots } from "../domain/reschedule";
 import { rankSubstitutes, type Reason } from "../domain/substitutes";
-import type { Visit, World } from "../domain/types";
+import { WEIGHTS } from "../domain/rules";
+import type { Visit, Weights, World } from "../domain/types";
 import { useT } from "../i18n";
 import type { Action } from "../state/store";
 import { Avatar, Icon } from "./Icon";
+import { MiniMap } from "./MiniMap";
 
 const TONE = { suunniteltu: "neutral", avoin: "bad", tuurattu: "accent", siirretty: "accent" } as const;
 
@@ -21,15 +23,40 @@ function reasonIcon(r: Reason): { icon: "home" | "car" | "clock" | "calendar" | 
   }
 }
 
+/** Sliders for the four soft scores. Related weights move together so one slider means one idea. */
+function WeightsEditor({ weights, onChange }: { weights: Weights; onChange: (w: Weights) => void }) {
+  const t = useT();
+  const rows: { key: string; label: string; value: number; max: number; set: (n: number) => Weights }[] = [
+    { key: "knows", label: t.wKnows, value: weights.knowsHomeBase, max: 80, set: (n) => ({ ...weights, knowsHomeBase: n, knowsHomeMax: n + 20 * Math.sign(n), knowsHomePerVisit: n ? 5 : 0 }) },
+    { key: "drive", label: t.wDrive, value: weights.shortDriveMax, max: 60, set: (n) => ({ ...weights, shortDriveMax: n }) },
+    { key: "start", label: t.wStart, value: weights.startUnchanged, max: 40, set: (n) => ({ ...weights, startUnchanged: n, startWithinSlide: Math.round(n / 2) }) },
+    { key: "hours", label: t.wHours, value: weights.hoursBalanceMax, max: 40, set: (n) => ({ ...weights, hoursBalanceMax: n }) },
+  ];
+  const isDefault = JSON.stringify(weights) === JSON.stringify(WEIGHTS);
+  return (
+    <div className="weights">
+      <p className="hint">{t.scoreIntro}</p>
+      {rows.map((r) => (
+        <label key={r.key} className="w-row">
+          <span className="w-label">{r.label}<span className="muted">{t.upTo(r.key === "knows" ? r.value + 20 * Math.sign(r.value) : r.value)}</span></span>
+          <input type="range" min={0} max={r.max} step={5} value={r.value} onChange={(e) => onChange(r.set(Number(e.target.value)))} />
+        </label>
+      ))}
+      <button type="button" className="link" disabled={isDefault} onClick={() => onChange(WEIGHTS)}>{t.resetWeights}</button>
+    </div>
+  );
+}
+
 interface Props {
   world: World;
+  weights: Weights;
   visit: Visit;
   dispatch: (a: Action) => void;
   onOpenCleaner: (id: string) => void;
   onShowMessages: () => void;
 }
 
-export function VisitPanel({ world, visit, dispatch, onOpenCleaner, onShowMessages }: Props) {
+export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onShowMessages }: Props) {
   const t = useT();
   const [showAll, setShowAll] = useState(false);
   const [override, setOverride] = useState("");
@@ -39,8 +66,8 @@ export function VisitPanel({ world, visit, dispatch, onOpenCleaner, onShowMessag
   const isOpen = visit.status === "avoin";
   const moved = visit.start !== visit.originalStart || visit.date !== visit.originalDate;
 
-  const ranking = isOpen ? rankSubstitutes(world, visit) : null;
-  const slots = ranking && ranking.candidates.length === 0 ? nextFreeSlots(world, visit) : [];
+  const ranking = isOpen ? rankSubstitutes(world, visit, visit.date, weights) : null;
+  const slots = ranking && ranking.candidates.length === 0 ? nextFreeSlots(world, visit, 3, weights) : [];
   const shown = ranking ? (showAll ? ranking.candidates : ranking.candidates.slice(0, 3)) : [];
   const best = ranking?.candidates[0]?.score || 1;
 
@@ -71,7 +98,13 @@ export function VisitPanel({ world, visit, dispatch, onOpenCleaner, onShowMessag
       {visit.needsCustomerConfirm && (
         <div className="callout warn">
           <Icon name="clock" size={16} />
-          <p>{t.confirmNote} <button type="button" className="link" onClick={onShowMessages}>{t.showDraft}</button></p>
+          <div className="callout-body">
+            <p>{t.confirmNote} <button type="button" className="link" onClick={onShowMessages}>{t.showDraft}</button></p>
+            <div className="actions">
+              <button type="button" className="btn secondary" onClick={() => dispatch({ type: "customerReply", visitId: visit.id, accepted: true })}><Icon name="check" size={15} />{t.customerConfirmed}</button>
+              <button type="button" className="btn ghost" onClick={() => dispatch({ type: "customerReply", visitId: visit.id, accepted: false })}><Icon name="x" size={15} />{t.customerDeclined}</button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -92,6 +125,7 @@ export function VisitPanel({ world, visit, dispatch, onOpenCleaner, onShowMessag
 
       {ranking && ranking.candidates.length > 0 && (
         <section className="p-sec">
+          <MiniMap customer={c.location} district={c.district} candidates={ranking.candidates.slice(0, 3)} />
           <h3>{t.suggested}</h3>
           <ol className="cands">
             {shown.map((k, i) => (
@@ -150,6 +184,13 @@ export function VisitPanel({ world, visit, dispatch, onOpenCleaner, onShowMessag
             ))}
           </ul>
         </section>
+      )}
+
+      {ranking && (
+        <details className="disclosure">
+          <summary>{t.howScore}</summary>
+          <WeightsEditor weights={weights} onChange={(w) => dispatch({ type: "setWeights", weights: w })} />
+        </details>
       )}
 
       {ranking && ranking.rejected.length > 0 && (

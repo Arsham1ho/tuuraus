@@ -11,7 +11,7 @@ import type { Cleaner, Customer, History, Point, ServiceType, Visit, World } fro
 export const DEMO_TODAY = "2026-12-07";
 const DEMO_END = "2026-12-31";
 
-const D: Record<string, Point> = {
+export const DISTRICTS: Record<string, Point> = {
   Lauttasaari: { lat: 60.158, lng: 24.875 },
   Ruoholahti: { lat: 60.163, lng: 24.913 },
   Kamppi: { lat: 60.168, lng: 24.931 },
@@ -33,7 +33,7 @@ const D: Record<string, Point> = {
 };
 
 const cl = (id: string, name: string, homeDistrict: string, skills: ServiceType[], allergies: Cleaner["allergies"], maxWeeklyHours: number): Cleaner =>
-  ({ id, name, homeDistrict, home: D[homeDistrict], skills, allergies, maxWeeklyHours });
+  ({ id, name, homeDistrict, home: DISTRICTS[homeDistrict], skills, allergies, maxWeeklyHours });
 
 export const CLEANERS: Cleaner[] = [
   cl("c1", "Mikko Korhonen", "Kamppi", ["kotisiivous", "ikkunanpesu"], [], 37.5),
@@ -47,7 +47,7 @@ export const CLEANERS: Cleaner[] = [
 ];
 
 const cu = (id: string, name: string, district: string, regularCleanerId: string, extra: Partial<Customer> = {}): Customer =>
-  ({ id, name, district, location: D[district], pets: [], access: "asiakas avaa", regularCleanerId, pkg: "Perus", ...extra });
+  ({ id, name, district, location: DISTRICTS[district], pets: [], access: "asiakas avaa", regularCleanerId, pkg: "Perus", ...extra });
 
 // Monday customers, by hand. [customer, start, minutes, service]
 type Slot = [Customer, string, number, ServiceType];
@@ -109,8 +109,8 @@ const SURNAMES = ["Aro", "Blomqvist", "Eskola", "Halme", "Ikonen", "Jaakkola", "
 /** Tue-Fri: each cleaner has a morning and a midday visit near home, afternoons free. */
 function weekdayTemplate(): Record<number, Record<string, Slot[]>> {
   const r = rng(2026);
-  const districts = Object.keys(D);
-  const near = (home: Point) => districts.filter((d) => Math.hypot(D[d].lat - home.lat, (D[d].lng - home.lng) * 0.5) < 0.06);
+  const districts = Object.keys(DISTRICTS);
+  const near = (home: Point) => districts.filter((d) => Math.hypot(DISTRICTS[d].lat - home.lat, (DISTRICTS[d].lng - home.lng) * 0.5) < 0.06);
   let n = 0;
   const out: Record<number, Record<string, Slot[]>> = {};
   for (const wd of [2, 3, 4, 5]) {

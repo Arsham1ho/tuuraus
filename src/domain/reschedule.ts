@@ -1,7 +1,7 @@
-import { RULES } from "./rules";
 import { evaluate, rankSubstitutes, type Candidate } from "./substitutes";
 import { nextWorkingDay } from "./time";
-import type { Visit, World } from "./types";
+import { RULES, WEIGHTS } from "./rules";
+import type { Visit, Weights, World } from "./types";
 
 export interface SlotOption {
   date: string;
@@ -17,7 +17,7 @@ export interface SlotOption {
  * working days (Mon-Fri, no public holidays, 08-18). The regular cleaner is
  * preferred, so the customer keeps the familiar face. One option per day.
  */
-export function nextFreeSlots(world: World, visit: Visit, limit = 3): SlotOption[] {
+export function nextFreeSlots(world: World, visit: Visit, limit = 3, w: Weights = WEIGHTS): SlotOption[] {
   const regularId = world.customers.find((c) => c.id === visit.customerId)?.regularCleanerId;
   const regular = world.cleaners.find((c) => c.id === regularId);
   const out: SlotOption[] = [];
@@ -27,12 +27,12 @@ export function nextFreeSlots(world: World, visit: Visit, limit = 3): SlotOption
     date = nextWorkingDay(date);
     let pick: Candidate | undefined;
     if (regular) {
-      const e = evaluate(world, visit, regular, date);
+      const e = evaluate(world, visit, regular, date, w);
       if (e.ok) pick = e;
     }
     if (!pick) {
       // Rank as if nobody had the visit yet, so every cleaner is considered.
-      pick = rankSubstitutes(world, { ...visit, cleanerId: null }, date).candidates[0];
+      pick = rankSubstitutes(world, { ...visit, cleanerId: null }, date, w).candidates[0];
     }
     if (pick) {
       out.push({

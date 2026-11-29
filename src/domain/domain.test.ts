@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildWorld, DEMO_TODAY } from "../data/seed";
 import { travelMin } from "./distance";
 import { nextFreeSlots } from "./reschedule";
-import { RULES } from "./rules";
+import { RULES, WEIGHTS } from "./rules";
 import { evaluate, rankSubstitutes, startOptions } from "./substitutes";
 import { fmtDate, fmtHours, fmtTime, isWorkingDay, nextWorkingDay, toMin, weekStart } from "./time";
 import type { Cleaner, Visit, World } from "./types";
@@ -182,5 +182,42 @@ describe("no substitute: propose a new time", () => {
       expect(s.start).toBeGreaterThanOrEqual(RULES.dayStart);
       expect(s.start + v.durationMin).toBeLessThanOrEqual(RULES.dayEnd);
     }
+  });
+});
+
+describe("automatic fill", () => {
+  it("covers what it can, hardest first, and leaves the impossible visit open", async () => {
+    const { autoAssign } = await import("./auto");
+    const w = buildWorld();
+    sick(w, "c1");
+    w.visits = w.visits.map((v) => (v.cleanerId === "c1" && v.date === DEMO_TODAY ? { ...v, cleanerId: null, status: "avoin" } : v));
+    const r = autoAssign(w, DEMO_TODAY);
+    expect(r.assigned.map((a) => [a.visit.customerId, a.pick.cleaner.id])).toEqual([["m2", "c4"], ["m1", "c2"]]);
+    expect(r.left.map((v) => v.customerId)).toEqual(["m3"]);
+  });
+
+  it("never double-books after several automatic choices", async () => {
+    const { autoAssign } = await import("./auto");
+    const w = buildWorld();
+    for (const id of ["c1", "c2"]) sick(w, id);
+    w.visits = w.visits.map((v) => (["c1", "c2"].includes(v.cleanerId ?? "") && v.date === DEMO_TODAY ? { ...v, cleanerId: null, status: "avoin" } : v));
+    const r = autoAssign(w, DEMO_TODAY);
+    const day = r.world.visits.filter((v) => v.date === DEMO_TODAY && v.cleanerId);
+    for (const a of day) for (const b of day) {
+      if (a.id !== b.id && a.cleanerId === b.cleanerId) {
+        expect(a.start + a.durationMin <= b.start || b.start + b.durationMin <= a.start).toBe(true);
+      }
+    }
+  });
+});
+
+describe("weights", () => {
+  it("change the order when the planner values distance over knowing the home", () => {
+    const w = buildWorld();
+    sick(w, "c1");
+    const v = visitOf(w, "m1");
+    const custom = { ...WEIGHTS, knowsHomeBase: 0, knowsHomePerVisit: 0, knowsHomeMax: 0, shortDriveMax: 0, startUnchanged: 0, startWithinSlide: 0 };
+    const top = rankSubstitutes(w, v, v.date, custom).candidates[0];
+    expect(top.cleaner.id).not.toBe(rankSubstitutes(w, v).candidates[0].cleaner.id);
   });
 });

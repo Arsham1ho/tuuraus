@@ -26,3 +26,11 @@ describe("translations", () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe("Finnish punctuation", () => {
+  it("never writes a double full stop after a Finnish date", () => {
+    const text = fi.log({ k: "sick", cleaner: "Mikko Korhonen", from: "2026-12-07", to: "2026-12-07", opened: 3 });
+    expect(text).toBe("Mikko Korhonen merkitty sairaaksi ma 7.12. 3 käyntiä avattiin tuurattavaksi.");
+    expect(fi.sickNote("Mikko Korhonen", "ma 7.12.")).not.toContain("..");
+  });
+});

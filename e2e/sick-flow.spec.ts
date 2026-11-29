@@ -62,3 +62,39 @@ test("English switch translates the UI, reasons and messages", async ({ page }) 
   await page.reload();
   await expect(page.getByRole("button", { name: "EN", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("auto-fill covers what it can and the customer can confirm or decline", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Mikko Korhonen/ }).click();
+  await page.getByRole("button", { name: "Sairas ma 7.12.", exact: true }).click();
+  await page.getByRole("button", { name: "Täytä automaattisesti" }).first().click();
+  await expect(page.getByText("1 käynti ilman siivoojaa")).toBeVisible();
+  await expect(page.locator(".msgs li")).toHaveCount(2);
+
+  // Rantanen moved 45 min: the customer confirms
+  await page.getByRole("button", { name: /^Rantanen/ }).click();
+  await page.getByRole("button", { name: "Asiakas vahvisti" }).click();
+  await expect(page.getByText("odottaa asiakkaan vahvistusta")).toHaveCount(0);
+
+  // Lindholm gets a new time, the customer says no: the visit is open again
+  await page.getByRole("button", { name: /^Lindholm/ }).click();
+  await page.getByRole("button", { name: "Ehdota tätä aikaa" }).first().click();
+  await page.getByRole("button", { name: "Seuraava arkipäivä" }).click();
+  await page.getByRole("button", { name: /^Lindholm/ }).click();
+  await page.getByRole("button", { name: "Asiakas ei hyväksy" }).click();
+  await expect(page.getByText("1 käynti ilman siivoojaa")).toBeVisible();
+});
+
+test("scoring weights can be changed and reset", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Mikko Korhonen/ }).click();
+  await page.getByRole("button", { name: "Sairas ma 7.12.", exact: true }).click();
+  await page.getByRole("button", { name: /^Koivisto/ }).click();
+  await page.getByText("Miten pisteet lasketaan?").click();
+  const top = page.locator(".cand").first();
+  await expect(top).toContainText("100");
+  await page.getByLabel(/Tuntee kodin/).fill("0");
+  await expect(top).not.toContainText("100");
+  await page.getByRole("button", { name: "Palauta oletuspainot" }).click();
+  await expect(top).toContainText("100");
+});

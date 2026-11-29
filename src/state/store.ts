@@ -1,9 +1,10 @@
 import { useEffect, useReducer } from "react";
 import { buildWorld, DEMO_TODAY } from "../data/seed";
-import { RULES } from "../domain/rules";
+import { autoAssign } from "../domain/auto";
+import { RULES, WEIGHTS } from "../domain/rules";
 import { evaluate } from "../domain/substitutes";
 import { inRange } from "../domain/time";
-import type { Visit, World } from "../domain/types";
+import type { Visit, Weights, World } from "../domain/types";
 import type { ErrorEvent, LogEvent, MessageData } from "../i18n";
 
 /** Messages and log entries keep data, not text, so they can be shown in any language. */
@@ -26,6 +27,7 @@ export interface State {
   messages: Message[];
   log: LogEntry[];
   error: ErrorEvent | null;
+  weights: Weights;
 }
 
 export type Action =
@@ -33,15 +35,18 @@ export type Action =
   | { type: "undoSick"; cleanerId: string; date: string }
   | { type: "assign"; visitId: string; cleanerId: string }
   | { type: "reschedule"; visitId: string; date: string; start: number; cleanerId: string }
+  | { type: "autoAssign"; date: string }
+  | { type: "customerReply"; visitId: string; accepted: boolean }
+  | { type: "setWeights"; weights: Weights }
   | { type: "messageSent"; id: string }
   | { type: "setDate"; date: string }
   | { type: "clearError" }
   | { type: "reset" };
 
-const KEY = "tuuraus-demo-v2";
+const KEY = "tuuraus-demo-v3";
 
 export function initialState(): State {
-  return { world: buildWorld(), date: DEMO_TODAY, messages: [], log: [], error: null };
+  return { world: buildWorld(), date: DEMO_TODAY, messages: [], log: [], error: null, weights: WEIGHTS };
 }
 
 const now = () => new Date().toLocaleTimeString("fi-FI", { hour: "2-digit", minute: "2-digit" });
@@ -99,7 +104,7 @@ export function reducer(s: State, a: Action): State {
       const c = w.cleaners.find((x) => x.id === a.cleanerId);
       if (!v || !c) return s;
       // Check the rules again at the moment of saving, so an override can never break them.
-      const e = evaluate(w, { ...v, cleanerId: null }, c);
+      const e = evaluate(w, { ...v, cleanerId: null }, c, v.date, s.weights);
       if (!e.ok) return { ...s, error: { k: "cannot", cleaner: c.name, reason: e.reason } };
       const nv: Visit = {
         ...v, cleanerId: c.id, start: e.start, status: "tuurattu",
@@ -120,7 +125,7 @@ export function reducer(s: State, a: Action): State {
       const v = w.visits.find((x) => x.id === a.visitId);
       const c = w.cleaners.find((x) => x.id === a.cleanerId);
       if (!v || !c) return s;
-      const e = evaluate(w, { ...v, cleanerId: null, start: a.start }, c, a.date);
+      const e = evaluate(w, { ...v, cleanerId: null, start: a.start }, c, a.date, s.weights);
       if (!e.ok) return { ...s, error: { k: "taken", reason: e.reason } };
       const nv: Visit = { ...v, date: a.date, start: e.start, cleanerId: c.id, status: "siirretty", needsCustomerConfirm: true };
       const cust = customerOf(w, v);
@@ -134,6 +139,37 @@ export function reducer(s: State, a: Action): State {
         log: addLog(s, { k: "resched", customer: cust.name, from: v.originalDate, to: a.date, start: nv.start, cleaner: c.name }),
       };
     }
+
+    case "autoAssign": {
+      const r = autoAssign(w, a.date, s.weights);
+      if (r.assigned.length === 0 && r.left.length === 0) return s;
+      const msgs: Message[] = r.assigned.map(({ visit: nv, pick }, i) => {
+        const orig = w.visits.find((x) => x.id === nv.id)!;
+        return {
+          id: `msg-${nv.id}-${s.messages.length + i}`, visitId: nv.id, sent: false,
+          data: { kind: "sub", customer: customerOf(w, nv).name, cleaner: pick.cleaner.name, knows: pick.knows, isRegular: false, date: nv.date, start: nv.start, originalDate: orig.originalDate, originalStart: orig.originalStart, needsConfirm: nv.needsCustomerConfirm },
+        };
+      });
+      return {
+        ...s, world: r.world, messages: [...msgs.reverse(), ...s.messages], error: null,
+        log: addLog(s, { k: "auto", date: a.date, assigned: r.assigned.length, left: r.left.length }),
+      };
+    }
+
+    case "customerReply": {
+      const v = w.visits.find((x) => x.id === a.visitId);
+      if (!v) return s;
+      const cust = customerOf(w, v).name;
+      if (a.accepted) {
+        return { ...s, world: replaceVisit(w, { ...v, needsCustomerConfirm: false }), log: addLog(s, { k: "confirmed", customer: cust }) };
+      }
+      // Declined: the visit goes back to its original time with nobody on it, ready for another choice.
+      const back: Visit = { ...v, cleanerId: null, status: "avoin", date: v.originalDate, start: v.originalStart, needsCustomerConfirm: false };
+      return { ...s, world: replaceVisit(w, back), date: v.originalDate, log: addLog(s, { k: "declined", customer: cust }) };
+    }
+
+    case "setWeights":
+      return { ...s, weights: a.weights };
 
     case "messageSent": {
       const m = s.messages.find((x) => x.id === a.id);
