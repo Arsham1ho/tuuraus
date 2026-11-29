@@ -2,7 +2,7 @@
 
 Selaimessa toimiva minidemo siivousyrityksen päivittäiseen työnjohtoon. Tehty Kotovan Software Developer Trainee -haun ennakkotehtävää varten. Kaikki nimet ja tiedot ovat kuvitteellisia, eikä demo ole yhteydessä oikeisiin järjestelmiin.
 
-**Demo:** _linkki lisätään_
+**Demo:** https://tuuraus.vercel.app · **Lähdekoodi:** https://github.com/Arsham1ho/tuuraus
 
 ## Näin kokeilet (2 min)
 
