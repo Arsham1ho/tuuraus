@@ -1,31 +1,34 @@
-import { createAvatar } from "@dicebear/core";
-import * as notionists from "@dicebear/notionists";
-
 /**
- * Hand-drawn portraits ("Notionists" by Zoish, CC0 1.0), generated in the browser
- * from the person's name, so the same name always gets the same face and nothing
- * is fetched from the network. The people are made up.
+ * Image slot for a person or a home. Shows the photo when there is one;
+ * otherwise a neutral placeholder (head-and-shoulders or a house outline),
+ * like an empty profile picture in a real system.
  */
-const cache = new Map<string, string>();
-const BG = ["e8eefc", "e6f4f1", "f1ebfa", "fdf0e4", "eef5e2", "fbeaea"];
-
-function uri(seed: string): string {
-  let u = cache.get(seed);
-  if (!u) {
-    const bg = BG[[...seed].reduce((a, ch) => a + ch.charCodeAt(0), 0) % BG.length];
-    u = createAvatar(notionists, { seed, backgroundColor: [bg], scale: 110 }).toDataUri();
-    cache.set(seed, u);
-  }
-  return u;
-}
-
-export function Avatar({ name, size = 32, muted = false, home = false }: { name: string; size?: number; muted?: boolean; home?: boolean }) {
+export function Avatar({ name, size = 32, muted = false, home = false, photo }: {
+  name: string;
+  size?: number;
+  muted?: boolean;
+  home?: boolean;
+  photo?: string;
+}) {
+  const cls = `avatar${home ? " home" : ""}${muted ? " muted" : ""}`;
+  if (photo) return <img className={cls} src={photo} width={size} height={size} alt={name} />;
   return (
-    <img className={`avatar${muted ? " muted" : ""}`} src={uri((home ? "home-" : "") + name)} width={size} height={size} alt="" aria-hidden="true" draggable={false} />
+    <span className={`${cls} ph`} style={{ width: size, height: size }} aria-hidden="true">
+      <svg viewBox="0 0 40 40" width="100%" height="100%">
+        {home ? (
+          <path d="M11 19.5 20 12l9 7.5V29a1 1 0 0 1-1 1h-5v-6h-6v6h-5a1 1 0 0 1-1-1z" />
+        ) : (
+          <>
+            <circle cx="20" cy="16" r="6.5" />
+            <path d="M8 36c1.5-7 6.3-10.5 12-10.5S30.5 29 32 36z" />
+          </>
+        )}
+      </svg>
+    </span>
   );
 }
 
-/** A few overlapping faces, e.g. everyone who covered for an absent colleague. */
+/** A few overlapping slots, e.g. everyone who covered for an absent colleague. */
 export function AvatarStack({ names, size = 34 }: { names: string[]; size?: number }) {
   return (
     <span className="avatar-stack" aria-hidden="true">

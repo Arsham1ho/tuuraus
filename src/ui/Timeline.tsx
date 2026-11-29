@@ -139,7 +139,7 @@ export function Timeline({ world, date, selection, onSelect, preview }: Props) {
             <div key={c.id} className={`tl-row${absent ? " absent" : ""}${ghost ? " previewing" : ""}`}>
               <div className="tl-label">
                 <button type="button" className="who-btn" onClick={() => onSelect({ kind: "cleaner", id: c.id })} aria-pressed={active}>
-                  <Avatar name={c.name} size={34} muted={absent} />
+                  <Avatar name={c.name} size={34} muted={absent} photo={c.photo} />
                   <span className="who-text">
                     <span className="who"><Name full={c.name} /></span>
                     <span className="sub">{absent ? <span className="sick">{t.sick}</span> : c.homeDistrict}</span>

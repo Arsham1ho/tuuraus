@@ -26,7 +26,7 @@ export function CleanerPanel({ world, cleaner, date, dispatch, onOpenVisit }: Pr
   return (
     <div className="panel">
       <header className="p-head with-face">
-        <Avatar name={cleaner.name} size={56} muted={absent} />
+        <Avatar name={cleaner.name} size={56} muted={absent} photo={cleaner.photo} />
         <div>
           <span className={`status ${absent ? "t-bad" : "t-neutral"}`}>{absent ? t.sick : t.cleaner}</span>
           <h2>{cleaner.name}</h2>

@@ -49,6 +49,8 @@
   --muutto-solid: #7a4cbd;
   --warn-solid: #995a00;
   --on-bad: #ffffff;
+  --ph-bg: #d8dce3;
+  --ph-fg: #f3f4f7;
 
   /* glass levels (from PrettyGit theme.css) */
   --glass-blur: blur(28px) saturate(200%) brightness(1.03);
@@ -146,6 +148,8 @@
   --muutto-solid: #5f4396;
   --warn-solid: #93600c;
   --on-bad: #2a0907;
+  --ph-bg: #2d313b;
+  --ph-fg: #4b5160;
 
   --glass-blur: blur(28px) saturate(160%);
   --glass-fill: linear-gradient(140deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.03) 100%);
@@ -685,8 +689,12 @@ footer { color: var(--muted); font-size: var(--fs-xs); text-align: center; paddi
 .switch:focus-visible { box-shadow: 0 0 0 3px rgba(10, 108, 255, 0.45); }
 
 /* portraits */
-.avatar { flex: none; display: block; border-radius: 999px; background: var(--well); box-shadow: 0 0 0 2px var(--solid), 0 2px 6px rgba(30, 40, 90, 0.12); object-fit: cover; }
-.avatar.muted { filter: grayscale(1); opacity: 0.55; }
+.avatar { flex: none; display: block; border-radius: 999px; background: var(--well); object-fit: cover; }
+.avatar.home { border-radius: 28%; }
+.avatar.ph { overflow: hidden; background: var(--ph-bg); }
+.avatar.ph svg { display: block; fill: var(--ph-fg); }
+.avatar-stack .avatar { box-shadow: 0 0 0 2px var(--solid); }
+.avatar.muted { opacity: 0.45; }
 .avatar-stack { display: inline-flex; }
 .avatar-stack .avatar + .avatar { margin-left: -12px; }
 .who-btn { flex-direction: row; align-items: center; gap: 10px; }

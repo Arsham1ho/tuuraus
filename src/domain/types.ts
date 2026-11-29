@@ -15,6 +15,8 @@ export interface Cleaner {
   skills: ServiceType[];
   allergies: Pet[];
   maxWeeklyHours: number;
+  /** Optional photo URL; without it the UI shows a placeholder. */
+  photo?: string;
 }
 
 export interface Customer {
@@ -26,6 +28,7 @@ export interface Customer {
   access: Access;
   regularCleanerId: string;
   pkg: "Kevyt" | "Perus" | "Premium";
+  photo?: string;
 }
 
 export type VisitStatus = "suunniteltu" | "avoin" | "tuurattu" | "siirretty";

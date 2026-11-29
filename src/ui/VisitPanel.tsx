@@ -111,7 +111,7 @@ export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onS
   return (
     <div className="panel">
       <header className="p-head with-face">
-        <Avatar name={c.name} size={56} home />
+        <Avatar name={c.name} size={56} home photo={c.photo} />
         <div>
         <span className={`status t-${TONE[visit.status]}`}>{t.status[visit.status]}</span>
         <h2>{c.name}</h2>
@@ -173,7 +173,7 @@ export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onS
                 <li key={k.cleaner.id} className={`cand${on ? " top" : ""}`}>
                   <button type="button" role="radio" aria-checked={on} className="cand-opt" onClick={() => setPick(k.cleaner.id)}>
                     <span className="radio" aria-hidden="true" />
-                    <Avatar name={k.cleaner.name} size={36} />
+                    <Avatar name={k.cleaner.name} size={36} photo={k.cleaner.photo} />
                     <span className="cand-name">{k.cleaner.name}</span>
                     {i === 0 && <span className="cand-best">{t.best}</span>}
                     <span className="score" aria-label={t.scoreLabel(k.score)}>{k.score} {t.pts}</span>

@@ -257,7 +257,7 @@ function StepOne({ state, dispatch }: PanelProps) {
           return (
             <button key={c.id} type="button" role="radio" aria-checked={pick === c.id} className="pick-row" onClick={() => setPick(c.id)}>
               <span className="radio" aria-hidden="true" />
-              <Avatar name={c.name} size={38} muted={absent} />
+              <Avatar name={c.name} size={38} muted={absent} photo={c.photo} />
               <span className="vbody"><b>{c.name}</b><span className="muted">{absent ? t.s1AlreadySick : t.s1Visits(day.length)}</span></span>
               <span className="minibar" aria-hidden="true">
                 {day.map((v) => <i key={v.id} className={`s-${v.service}${absent ? " off" : ""}`} style={{ left: `${((v.originalStart - 480) / 600) * 100}%`, width: `${(v.durationMin / 600) * 100}%` }} />)}
