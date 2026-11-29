@@ -48,6 +48,7 @@
   --ikkuna-solid: #0f7f74;
   --muutto-solid: #7a4cbd;
   --warn-solid: #b56b00;
+  --on-bad: #ffffff;
 
   /* glass levels (from PrettyGit theme.css) */
   --glass-blur: blur(28px) saturate(200%) brightness(1.03);
@@ -144,6 +145,7 @@
   --ikkuna-solid: #146c64;
   --muutto-solid: #5f4396;
   --warn-solid: #93600c;
+  --on-bad: #2a0907;
 
   --glass-blur: blur(28px) saturate(160%);
   --glass-fill: linear-gradient(140deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.03) 100%);
@@ -236,7 +238,7 @@ b { font-weight: 600; }
 .btn.primary:hover { background: var(--btn-primary-hover); }
 .btn.secondary { background: var(--btn-glass); border-color: var(--btn-glass-border); color: var(--ink); box-shadow: var(--btn-glass-shadow); }
 .btn.secondary:hover { background: var(--btn-glass-hover); }
-.btn.danger { background: var(--bad); color: #fff; box-shadow: 0 8px 20px -8px rgba(217, 58, 58, 0.55); }
+.btn.danger { background: var(--bad); color: var(--on-bad); box-shadow: 0 8px 20px -8px rgba(217, 58, 58, 0.55); }
 .btn.danger:hover { filter: brightness(1.06); }
 .btn.danger-outline { background: var(--btn-glass); border-color: var(--bad-line); color: var(--bad); box-shadow: var(--btn-glass-shadow); }
 .btn.ghost { color: var(--ink-2); }
@@ -447,7 +449,7 @@ b { font-weight: 600; }
 /* ---------- activity ---------- */
 .activity { padding: var(--s5) var(--s6) var(--s6); }
 .activity-head { margin-bottom: var(--s4); }
-.count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 650; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; }
+.count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: var(--bad); color: var(--on-bad); font-size: 11px; font-weight: 650; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; }
 .count.n { background: var(--well); color: var(--ink-2); }
 .pad { padding: var(--s2) 0; font-size: var(--fs-md); }
 
@@ -517,7 +519,7 @@ footer { color: var(--muted); font-size: var(--fs-xs); text-align: center; paddi
   .tl-inner { min-width: 700px; }
   .tl-row { grid-template-columns: 108px 1fr; }
   .tl-label { padding-left: var(--s4); }
-  .tl-label .ln { display: none; }
+  .tl-label .ln { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .tl-label { background: color-mix(in srgb, var(--solid) 92%, transparent); }
   .open-row .tl-label { background: color-mix(in srgb, var(--solid) 92%, var(--bad)); }
   .brand p { display: none; }

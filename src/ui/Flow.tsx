@@ -50,8 +50,9 @@ export function Stepper({ state, dispatch }: { state: State; dispatch: (a: Actio
           return (
             <li key={name} className={`${isCurrent ? "current" : ""}${done[i] && !isCurrent ? " done" : ""}`}>
               <button type="button" disabled={!enabled} aria-current={isCurrent ? "step" : undefined}
-                aria-label={t.flowStepAria(n, name)} onClick={() => dispatch({ type: "flowGo", step: n })}>
-                <span className="st-n">{done[i] && !isCurrent ? <Icon name="check" size={13} /> : n}</span>
+                onClick={() => dispatch({ type: "flowGo", step: n })}>
+                <span className="sr-only">{t.stepWord} </span>
+                <span className="st-n">{done[i] && !isCurrent ? <><Icon name="check" size={13} /><span className="sr-only">{n} </span></> : n}</span>
                 <span className="st-name">{name}</span>
               </button>
             </li>

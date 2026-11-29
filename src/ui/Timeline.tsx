@@ -102,7 +102,7 @@ export function Timeline({ world, date, selection, onSelect, preview }: Props) {
         style={{ left: pct(v.start), width: `${(v.durationMin / SPAN) * 100}%` }}
         onClick={() => onSelect({ kind: "visit", id: v.id })}
         aria-pressed={selected}
-        aria-label={`${c.name}, ${c.district}, ${t.at} ${t.time(v.start)}–${t.time(v.start + v.durationMin)}, ${t.service(v.service)}${st ? ", " + st : ""}`}
+        aria-label={`${c.name} ${t.time(v.start)}–${t.time(v.start + v.durationMin)} ${st ?? c.district}, ${st ? c.district + ", " : ""}${t.service(v.service)}`}
       >
         <span className="b-name">{c.name}</span>
         <span className="b-meta">{t.time(v.start)}–{t.time(v.start + v.durationMin)}</span>
@@ -137,7 +137,7 @@ export function Timeline({ world, date, selection, onSelect, preview }: Props) {
           return (
             <div key={c.id} className={`tl-row${absent ? " absent" : ""}${ghost ? " previewing" : ""}`}>
               <div className="tl-label">
-                <button type="button" className="who-btn" onClick={() => onSelect({ kind: "cleaner", id: c.id })} aria-pressed={active} aria-label={c.name}>
+                <button type="button" className="who-btn" onClick={() => onSelect({ kind: "cleaner", id: c.id })} aria-pressed={active}>
                   <span className="who"><Name full={c.name} /></span>
                   <span className="sub">{absent ? <span className="sick">{t.sick}</span> : c.homeDistrict}</span>
                 </button>
