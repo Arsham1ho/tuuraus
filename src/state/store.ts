@@ -41,14 +41,27 @@ export function useStore() {
   const confirmed = useRef<State | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const pending = useRef(0);
+  /** Actions made while still connecting; replayed on top of the server state once it arrives. */
+  const early = useRef<Action[]>([]);
 
   const set = useCallback((s: State) => { current.current = s; setState(s); }, []);
 
   useEffect(() => {
     let alive = true;
     api.load()
-      .then((s) => { if (!alive) return; confirmed.current = s; set(s); setMode("server"); })
-      .catch(() => { if (alive) setMode("local"); });
+      .then((s) => {
+        if (!alive) return;
+        confirmed.current = s;
+        const replay = early.current.filter((a) => !LOCAL_ONLY.has(a.type));
+        early.current = [];
+        set(replay.reduce(reducer, s));
+        setMode("server");
+        for (const a of replay) {
+          const key = crypto.randomUUID();
+          enqueueRef.current?.(() => api.command(a, key));
+        }
+      })
+      .catch(() => { early.current = []; if (alive) setMode("local"); });
     return () => { alive = false; };
   }, [set]);
 
@@ -74,7 +87,11 @@ export function useStore() {
     );
   }, [set]);
 
+  const enqueueRef = useRef(enqueue);
+  enqueueRef.current = enqueue;
+
   const dispatch = useCallback((a: Action) => {
+    if (mode === "connecting") { early.current.push(a); set(reducer(current.current, a)); return; }
     if (mode !== "server") { set(reducer(current.current, a)); return; }
     if (a.type === "reset") { enqueue(() => api.reset()); return; }
     set(reducer(current.current, a));
