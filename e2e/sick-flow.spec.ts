@@ -9,20 +9,20 @@ test("cleaner falls sick: substitute, late start and new time", async ({ page })
   await expect(page.getByTitle("3 käyntiä ilman siivoojaa")).toBeVisible();
 
   // Best substitute knows the home
-  await page.getByRole("button", { name: /^Koivisto/ }).click();
+  await page.locator(".timeline").getByRole("button", { name: /^Koivisto/ }).click();
   const top = page.locator(".cand").first();
   await expect(top).toContainText("Satu Rinne");
   await expect(top).toContainText("Tuntee kodin · 3");
   await page.getByRole("button", { name: "Valitse tuuraajaksi" }).click();
 
   // Only option starts 45 min late, so the customer must confirm
-  await page.getByRole("button", { name: /^Rantanen/ }).click();
+  await page.locator(".timeline").getByRole("button", { name: /^Rantanen/ }).click();
   await expect(page.locator(".cand").first()).toContainText("+45 min");
   await page.getByRole("button", { name: "Valitse tuuraajaksi" }).click();
   await expect(page.getByTitle("1 odottaa asiakkaan vahvistusta")).toBeVisible();
 
   // A manual pick that breaks a rule is refused
-  await page.getByRole("button", { name: /^Lindholm/ }).click();
+  await page.locator(".timeline").getByRole("button", { name: /^Lindholm/ }).click();
   await page.locator("summary", { hasText: "Lisätiedot" }).click();
   await page.locator("#ov").selectOption({ label: "Hanna Peltonen" });
   await page.getByRole("button", { name: "Tarkista ja valitse" }).click();
@@ -59,7 +59,7 @@ test("English switch translates the UI, reasons and messages", async ({ page }) 
   await expect(page.getByTitle("Every visit has a cleaner")).toBeVisible();
   await page.getByRole("button", { name: /^Mikko Korhonen Kamppi/ }).click();
   await page.getByRole("button", { name: "Sick Mon 7 Dec", exact: true }).click();
-  await page.getByRole("button", { name: /^Koivisto/ }).click();
+  await page.locator(".timeline").getByRole("button", { name: /^Koivisto/ }).click();
   await expect(page.locator(".cand").first()).toContainText("Knows home · 3");
   await page.getByRole("button", { name: "Choose as substitute" }).first().click();
   await page.getByRole("button", { name: /^Step 4/ }).click();
@@ -77,15 +77,15 @@ test("auto-fill covers what it can and the customer can confirm or decline", asy
   await expect(page.getByTitle("1 käynti ilman siivoojaa")).toBeVisible();
 
   // Rantanen moved 45 min: the customer confirms
-  await page.getByRole("button", { name: /^Rantanen/ }).click();
+  await page.locator(".timeline").getByRole("button", { name: /^Rantanen/ }).click();
   await page.getByRole("button", { name: "Asiakas vahvisti" }).click();
   await expect(page.getByTitle(/odottaa asiakkaan vahvistusta/)).toHaveCount(0);
 
   // Lindholm gets a new time, the customer says no: the visit is open again
-  await page.getByRole("button", { name: /^Lindholm/ }).click();
+  await page.locator(".timeline").getByRole("button", { name: /^Lindholm/ }).click();
   await page.getByRole("button", { name: "Ehdota tätä aikaa" }).first().click();
   await page.getByRole("button", { name: "Seuraava arkipäivä" }).click();
-  await page.getByRole("button", { name: /^Lindholm/ }).click();
+  await page.locator(".timeline").getByRole("button", { name: /^Lindholm/ }).click();
   await page.getByRole("button", { name: "Asiakas ei hyväksy" }).click();
   await expect(page.getByTitle("1 käynti ilman siivoojaa")).toBeVisible();
 });
@@ -94,7 +94,7 @@ test("scoring weights can be changed and reset", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /^Mikko Korhonen Kamppi/ }).click();
   await page.getByRole("button", { name: "Sairas ma 7.12.", exact: true }).click();
-  await page.getByRole("button", { name: /^Koivisto/ }).click();
+  await page.locator(".timeline").getByRole("button", { name: /^Koivisto/ }).click();
   await page.locator("summary", { hasText: "Lisätiedot" }).click();
   const score = page.locator(".cand").first().locator(".score");
   const before = (await score.textContent())!;
@@ -108,7 +108,7 @@ test("sending retries on a flaky line, the cost shows, and the day report downlo
   await page.goto("/");
   await page.getByRole("button", { name: /^Mikko Korhonen Kamppi/ }).click();
   await page.getByRole("button", { name: "Sairas ma 7.12.", exact: true }).click();
-  await page.getByRole("button", { name: /^Koivisto/ }).click();
+  await page.locator(".timeline").getByRole("button", { name: /^Koivisto/ }).click();
   await expect(page.locator(".cand").first()).toContainText(/2,8 km · \d+ min\s*\d+,\d\d €/);
   await page.getByRole("button", { name: "Valitse tuuraajaksi" }).first().click();
   await page.getByRole("button", { name: /^Vaihe 4/ }).click();
