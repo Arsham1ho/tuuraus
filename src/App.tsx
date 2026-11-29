@@ -12,6 +12,8 @@ import { Logo } from "./ui/Logo.js";
 import { SettingsMenu } from "./ui/SettingsMenu.js";
 import { Timeline, type Preview, type Selection } from "./ui/Timeline.js";
 import { VisitPanel } from "./ui/VisitPanel.js";
+import { Segmented } from "./ui/Segmented.js";
+import { WeekView, weekDays } from "./ui/WeekView.js";
 
 const LANG_KEY = "tuuraus-lang";
 const THEME_KEY = "tuuraus-theme";
@@ -45,6 +47,7 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
   const [selection, setSelection] = useState<Selection>(null);
   const [toast, setToast] = useState<"log" | "copied" | null>(null);
   const [conn, setConn] = useState<Connection>("ok");
+  const [view, setView] = useState<"day" | "week">("day");
   const [preview, setPreviewState] = useState<Preview | null>(null);
   const setPreview = useCallback((p: Preview | null) => setPreviewState(p), []);
   const { world, date, flow } = state;
@@ -104,6 +107,11 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
   const cleaner = selection?.kind === "cleaner" ? world.cleaners.find((c) => c.id === selection.id) : undefined;
 
   const go = (d: string) => { dispatch({ type: "setDate", date: d }); setSelection(null); };
+  const stepWeek = (dir: 1 | -1) => {
+    let d = weekDays(date)[0];
+    for (let i = 0; i < 7; i++) d = dir > 0 ? nextWorkingDay(d) : prevWorkingDay(d);
+    return d < DEMO_TODAY ? DEMO_TODAY : d;
+  };
   const openVisit = (id: string) => {
     const v = world.visits.find((x) => x.id === id);
     if (v && v.date !== date) dispatch({ type: "setDate", date: v.date });
@@ -140,12 +148,14 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
 
       <div className="daybar">
         <div className="daynav">
-          <button type="button" className="btn ghost icon-btn" onClick={() => go(prevWorkingDay(date))} disabled={date <= DEMO_TODAY} aria-label={t.prevDay}><Icon name="left" size={18} /></button>
-          <h2 className="day">{t.date(date)} 2026</h2>
-          <button type="button" className="btn ghost icon-btn" onClick={() => go(nextWorkingDay(date))} aria-label={t.nextDay}><Icon name="right" size={18} /></button>
+          <button type="button" className="btn ghost icon-btn" onClick={() => go(view === "week" ? stepWeek(-1) : prevWorkingDay(date))} disabled={date <= DEMO_TODAY || (view === "week" && weekDays(date)[0] <= DEMO_TODAY)} aria-label={t.prevDay}><Icon name="left" size={18} /></button>
+          <h2 className="day">{view === "week" ? `${t.date(weekDays(date)[0])}–${t.date(weekDays(date)[4])}` : `${t.date(date)} 2026`}</h2>
+          <button type="button" className="btn ghost icon-btn" onClick={() => go(view === "week" ? stepWeek(1) : nextWorkingDay(date))} aria-label={t.nextDay}><Icon name="right" size={18} /></button>
           {date !== DEMO_TODAY && <button type="button" className="link" onClick={() => go(DEMO_TODAY)}>{t.toDemoDay}</button>}
         </div>
         <div className="day-actions">
+          <Segmented ariaLabel={`${t.viewDay} / ${t.viewWeek}`} value={view} onChange={setView}
+            options={[{ value: "day", label: t.viewDay }, { value: "week", label: t.viewWeek }]} />
           <ul className="kpis" role="status">
             {openToday.length > 0
               ? <li className="kpi bad" title={t.openCount(openToday.length)}><b>{openToday.length}</b>{t.kpiOpen}</li>
@@ -164,7 +174,9 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
 
       <main className="grid">
         <section className="surface glass tl-card">
-          <Timeline world={world} date={date} selection={selection} onSelect={setSelection} preview={showPreview ? preview : null} />
+          {view === "week"
+            ? <WeekView world={world} date={date} onOpenDay={(d) => { go(d); setView("day"); }} />
+            : <Timeline world={world} date={date} selection={selection} onSelect={setSelection} preview={showPreview ? preview : null} />}
         </section>
 
         <aside className="surface glass side" ref={sideRef} aria-label={t.details}>

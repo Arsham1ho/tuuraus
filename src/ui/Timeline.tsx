@@ -142,7 +142,7 @@ export function Timeline({ world, date, selection, onSelect, preview }: Props) {
                   <Avatar name={c.name} size={34} muted={absent} photo={c.photo} />
                   <span className="who-text">
                     <span className="who"><Name full={c.name} /></span>
-                    <span className="sub">{absent ? <span className="sick">{t.sick}</span> : c.homeDistrict}</span>
+                    <span className="sub">{absent ? <span className="sick">{world.absences.find((a) => a.cleanerId === c.id && date >= a.from && date <= a.to)?.reason === "loma" ? t.onHoliday : t.sick}</span> : c.homeDistrict}</span>
                   </span>
                 </button>
               </div>

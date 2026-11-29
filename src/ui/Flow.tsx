@@ -238,10 +238,12 @@ function StepOne({ state, dispatch }: PanelProps) {
   const t = useT();
   const { world, date, flow } = state;
   const [pick, setPick] = useState(flow.cleanerId ?? "c1");
-  const [days, setDays] = useState<"1" | "2">("1");
+  const [days, setDays] = useState<"1" | "2" | "5">("1");
+  const [reason, setReason] = useState<"sairas" | "loma">("sairas");
   const picked = world.cleaners.find((c) => c.id === pick);
   const already = picked ? isAbsent(world, picked.id, date) : false;
-  const to = days === "1" ? date : nextWorkingDay(date);
+  let to = date;
+  for (let i = 1; i < Number(days); i++) to = nextWorkingDay(to);
 
   return (
     <div className="panel flow-step">
@@ -266,14 +268,18 @@ function StepOne({ state, dispatch }: PanelProps) {
           );
         })}
       </div>
-      <Segmented ariaLabel={t.reportAbsence} value={days} onChange={setDays}
-        options={[{ value: "1", label: `${t.s1Today} (${t.date(date)})` }, { value: "2", label: t.s1TwoDays }]} />
+      <div className="s1-opts">
+        <Segmented ariaLabel={t.reportAbsence} value={reason} onChange={setReason}
+          options={[{ value: "sairas", label: t.reasonSick }, { value: "loma", label: t.reasonHoliday }]} />
+        <Segmented ariaLabel={t.reportAbsence} value={days} onChange={setDays}
+          options={[{ value: "1", label: t.lenToday }, { value: "2", label: t.lenTwo }, { value: "5", label: t.lenWeek }]} />
+      </div>
       {already ? (
         <div className="flow-nav"><span /><button type="button" className="btn primary" onClick={() => dispatch({ type: "flowGo", step: 2 })}>{t.next}<Icon name="right" size={16} /></button></div>
       ) : (
         <button type="button" className="btn danger" disabled={!picked}
-          onClick={() => picked && dispatch({ type: "markSick", cleanerId: picked.id, from: date, to })}>
-          {t.s1Submit}: {picked?.name}
+          onClick={() => picked && dispatch({ type: "markSick", cleanerId: picked.id, from: date, to, reason })}>
+          {reason === "loma" ? t.s1SubmitHoliday : t.s1Submit}: {picked?.name}
         </button>
       )}
     </div>

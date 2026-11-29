@@ -22,7 +22,11 @@ export function parseAction(input: unknown): Action {
   const str = (k: string, re: RegExp) => { if (typeof a[k] !== "string" || !re.test(a[k] as string)) throw new BadRequest(`bad ${k}`); };
   const num = (k: string) => { if (typeof a[k] !== "number" || !Number.isFinite(a[k])) throw new BadRequest(`bad ${k}`); };
   switch (a.type) {
-    case "markSick": str("cleanerId", ID); str("from", ISO); str("to", ISO); break;
+    case "markSick":
+      str("cleanerId", ID); str("from", ISO); str("to", ISO);
+      if (a.reason !== undefined && a.reason !== "sairas" && a.reason !== "loma") throw new BadRequest("bad reason");
+      if ((a.to as string) < (a.from as string)) throw new BadRequest("to before from");
+      break;
     case "undoSick": str("cleanerId", ID); str("date", ISO); break;
     case "assign": str("visitId", ID); str("cleanerId", ID); break;
     case "reschedule": str("visitId", ID); str("cleanerId", ID); str("date", ISO); num("start"); break;

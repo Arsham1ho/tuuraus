@@ -157,3 +157,18 @@ test("five-step flow from absence to summary, with preview and undo", async ({ p
   await page.getByRole("button", { name: "Käsittele uusi poissaolo" }).click();
   await expect(page.getByRole("heading", { name: "Kuka on poissa?" })).toBeVisible();
 });
+
+test("holiday for a week shows in the week view, and a day cell opens that day", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("radio", { name: /Kaisa Mattila/ }).click();
+  await page.getByRole("tab", { name: "Loma" }).click();
+  await page.getByRole("tab", { name: "Työviikko" }).click();
+  await page.getByRole("button", { name: /Merkitse lomalle: Kaisa Mattila/ }).click();
+  await expect(page.getByRole("heading", { name: /käyntiä tarvitsee ratkaisun/ })).toBeVisible();
+  await page.getByRole("tab", { name: "Viikko", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Kaisa Mattila, ke 9.12., Lomalla" })).toBeVisible();
+  await expect(page.locator(".week-kpis")).toContainText("5poissaoloa");
+  await page.getByRole("button", { name: "Kaisa Mattila, ke 9.12., Lomalla" }).click();
+  await expect(page.locator(".day")).toHaveText("ke 9.12. 2026");
+  await expect(page.locator(".tl-row.absent")).toContainText("Lomalla");
+});

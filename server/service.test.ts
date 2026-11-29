@@ -84,3 +84,12 @@ describe("API service on Postgres", () => {
     expect(s.log).toHaveLength(0);
   });
 });
+
+describe("absence reasons", () => {
+  it("stores a holiday and rejects unknown reasons or reversed dates", async () => {
+    const s = await runCommand(db, "session-h", parseAction({ type: "markSick", cleanerId: "c3", from: DEMO_TODAY, to: "2026-12-11", reason: "loma" }));
+    expect(s.world.absences[0]).toMatchObject({ cleanerId: "c3", reason: "loma", to: "2026-12-11" });
+    expect(() => parseAction({ type: "markSick", cleanerId: "c3", from: DEMO_TODAY, to: DEMO_TODAY, reason: "party" })).toThrow(BadRequest);
+    expect(() => parseAction({ type: "markSick", cleanerId: "c3", from: "2026-12-11", to: DEMO_TODAY })).toThrow(BadRequest);
+  });
+});

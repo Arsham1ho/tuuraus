@@ -44,7 +44,7 @@ export interface State {
 }
 
 export type Action =
-  | { type: "markSick"; cleanerId: string; from: string; to: string }
+  | { type: "markSick"; cleanerId: string; from: string; to: string; reason?: "sairas" | "loma" }
   | { type: "undoSick"; cleanerId: string; date: string }
   | { type: "assign"; visitId: string; cleanerId: string }
   | { type: "reschedule"; visitId: string; date: string; start: number; cleanerId: string }
@@ -97,7 +97,8 @@ function apply(s: State, a: Action): State {
   const w = s.world;
   switch (a.type) {
     case "markSick": {
-      const absences = [...w.absences, { cleanerId: a.cleanerId, from: a.from, to: a.to, reason: "sairas" as const }];
+      const reason = a.reason ?? "sairas";
+      const absences = [...w.absences, { cleanerId: a.cleanerId, from: a.from, to: a.to, reason }];
       let opened = 0;
       const visits = w.visits.map((v) => {
         if (v.cleanerId === a.cleanerId && v.status === "suunniteltu" && inRange(v.date, a.from, a.to)) {
@@ -109,7 +110,7 @@ function apply(s: State, a: Action): State {
       return {
         ...s, world: { ...w, absences, visits }, error: null, date: a.from,
         flow: { step: 2, cleanerId: a.cleanerId, from: a.from, to: a.to },
-        log: addLog(s, { k: "sick", cleaner: nameOf(w, a.cleanerId), from: a.from, to: a.to, opened }),
+        log: addLog(s, { k: "sick", cleaner: nameOf(w, a.cleanerId), from: a.from, to: a.to, opened, reason }),
       };
     }
 

@@ -8,7 +8,7 @@ export type { Lang };
 /* ---------- events stored in state, turned into text at render time ---------- */
 
 export type LogEvent =
-  | { k: "sick"; cleaner: string; from: string; to: string; opened: number }
+  | { k: "sick"; cleaner: string; from: string; to: string; opened: number; reason?: "sairas" | "loma" }
   | { k: "undo"; cleaner: string; back: number }
   | { k: "assign"; customer: string; date: string; cleaner: string; start: number; confirm: boolean }
   | { k: "resched"; customer: string; from: string; to: string; start: number; cleaner: string }
@@ -244,6 +244,22 @@ const fi = {
   footerShort: "Kuvitteellinen demo · ei yhteyttä oikeisiin järjestelmiin",
   chooseShort: "Valitse",
   syncServer: "Tallennetaan palvelimelle (Postgres)",
+  reasonSick: "Sairas",
+  reasonHoliday: "Loma",
+  lenToday: "Tänään",
+  lenTwo: "2 päivää",
+  lenWeek: "Työviikko",
+  s1SubmitHoliday: "Merkitse lomalle",
+  viewDay: "Päivä",
+  viewWeek: "Viikko",
+  weekOf: (d: string) => `Viikko alkaen ${d}`,
+  wkAbsences: "poissaoloa",
+  wkCovered: "tuurattu",
+  wkMoved: "uusi aika",
+  wkOpen: "avoinna",
+  wkCost: "ajokulut",
+  onHoliday: "Lomalla",
+  openDay: (d: string) => `Avaa ${d}`,
   syncSaving: "Tallennetaan…",
   syncLocal: "Selaintila: muutokset vain tässä selaimessa",
   syncError: "Tallennus epäonnistui",
@@ -449,6 +465,22 @@ const en: Dict = {
   footerShort: "Made-up demo · not connected to real systems",
   chooseShort: "Choose",
   syncServer: "Saved on the server (Postgres)",
+  reasonSick: "Sick",
+  reasonHoliday: "Holiday",
+  lenToday: "Today",
+  lenTwo: "2 days",
+  lenWeek: "Work week",
+  s1SubmitHoliday: "Mark on holiday",
+  viewDay: "Day",
+  viewWeek: "Week",
+  weekOf: (d) => `Week from ${d}`,
+  wkAbsences: "absences",
+  wkCovered: "covered",
+  wkMoved: "new time",
+  wkOpen: "open",
+  wkCost: "driving",
+  onHoliday: "On holiday",
+  openDay: (d) => `Open ${d}`,
   syncSaving: "Saving…",
   syncLocal: "Browser mode: changes stay in this browser",
   syncError: "Saving failed",
@@ -507,7 +539,10 @@ export function makeT(lang: Lang) {
     switch (e.k) {
       case "sick": {
         const span = e.from === e.to ? date(e.from) : `${date(e.from)}–${date(e.to)}`;
-        return lang === "fi" ? `${e.cleaner} merkitty sairaaksi ${span} ${e.opened} käyntiä avattiin tuurattavaksi.` : `${e.cleaner} marked sick ${span}. ${e.opened} visits opened for a substitute.`;
+        const holiday = e.reason === "loma";
+        return lang === "fi"
+          ? `${e.cleaner} merkitty ${holiday ? "lomalle" : "sairaaksi"} ${span} ${e.opened} käyntiä avattiin tuurattavaksi.`
+          : `${e.cleaner} marked ${holiday ? "on holiday" : "sick"} ${span}. ${e.opened} visits opened for a substitute.`;
       }
       case "undo":
         return lang === "fi" ? `${e.cleaner}: sairausmerkintä peruttu. ${e.back} avointa käyntiä palasi hänelle; jo tuuratut käynnit pysyvät ennallaan.` : `${e.cleaner}: sick mark undone. ${e.back} open visits went back to them; visits already covered stay as they are.`;
