@@ -1,9 +1,9 @@
-import { dayVisits, isAbsent, weekHours } from "../domain/substitutes";
-import { nextWorkingDay } from "../domain/time";
-import type { Cleaner, World } from "../domain/types";
-import { useT } from "../i18n";
-import type { Action } from "../state/store";
-import { Avatar } from "./Avatar";
+import { dayVisits, isAbsent, weekHours } from "../domain/substitutes.js";
+import { nextWorkingDay } from "../domain/time.js";
+import type { Cleaner, World } from "../domain/types.js";
+import { useT } from "../i18n.js";
+import type { Action } from "../state/store.js";
+import { Avatar } from "./Avatar.js";
 
 interface Props {
   world: World;

@@ -1,0 +1,86 @@
+import { newDb } from "pg-mem";
+import { beforeEach, describe, expect, it } from "vitest";
+import { DEMO_TODAY } from "../src/data/seed.js";
+import { fromPool, type Database } from "./db.js";
+import { BadRequest, getState, parseAction, resetSession, runCommand, sendMessage } from "./service.js";
+
+let db: Database;
+beforeEach(() => {
+  const mem = newDb();
+  const { Pool } = mem.adapters.createPg();
+  db = fromPool(new Pool());
+});
+
+const sick = { type: "markSick", cleanerId: "c1", from: DEMO_TODAY, to: DEMO_TODAY } as const;
+const visitId = (customer: string) => `v-${DEMO_TODAY}-${customer}`;
+
+describe("API service on Postgres", () => {
+  it("creates a session with the sample data on first load", async () => {
+    const s = await getState(db, "session-a");
+    expect(s.world.visits.length).toBeGreaterThan(200);
+    expect(s.flow.step).toBe(1);
+  });
+
+  it("applies a command and keeps it after a reload", async () => {
+    await runCommand(db, "session-a", sick);
+    await runCommand(db, "session-a", { type: "assign", visitId: visitId("m1"), cleanerId: "c2" });
+    const again = await getState(db, "session-a");
+    const v = again.world.visits.find((x) => x.id === visitId("m1"))!;
+    expect(v).toMatchObject({ cleanerId: "c2", status: "tuurattu" });
+    expect(again.flow.step).toBe(2);
+    expect(again.messages).toHaveLength(1);
+  });
+
+  it("applies a retried command only once (idempotency key)", async () => {
+    await runCommand(db, "session-a", sick, "k1");
+    await runCommand(db, "session-a", sick, "k1");
+    const s = await getState(db, "session-a");
+    expect(s.world.absences).toHaveLength(1);
+    expect(s.log).toHaveLength(1);
+  });
+
+  it("keeps sessions apart", async () => {
+    await runCommand(db, "session-a", sick);
+    const other = await getState(db, "session-b");
+    expect(other.world.absences).toHaveLength(0);
+  });
+
+  it("supports undo across requests", async () => {
+    await runCommand(db, "session-a", sick);
+    await runCommand(db, "session-a", { type: "undo" });
+    const s = await getState(db, "session-a");
+    expect(s.world.absences).toHaveLength(0);
+    expect(s.world.visits.some((v) => v.status === "avoin")).toBe(false);
+  });
+
+  it("rejects actions the browser must not send", () => {
+    expect(() => parseAction({ type: "msgUpdate", id: "x", status: "sent", attempts: 1 })).toThrow(BadRequest);
+    expect(() => parseAction({ type: "assign", visitId: "'; drop table visits;--", cleanerId: "c2" })).toThrow(BadRequest);
+    expect(() => parseAction({ type: "markSick", cleanerId: "c1", from: "tomorrow", to: DEMO_TODAY })).toThrow(BadRequest);
+  });
+
+  it("sends a message with retries and never delivers it twice", async () => {
+    await runCommand(db, "session-a", sick);
+    const s1 = await runCommand(db, "session-a", { type: "assign", visitId: visitId("m1"), cleanerId: "c2" });
+    const id = s1.messages[0].id;
+    const sent = await sendMessage(db, "session-a", id, "flaky", { baseDelayMs: 0, latencyMs: 0 });
+    expect(sent.messages[0]).toMatchObject({ status: "sent", attempts: 3 });
+    expect(sent.log.filter((l) => l.ev.k === "smsRetry")).toHaveLength(2);
+    const again = await sendMessage(db, "session-a", id, "ok", { baseDelayMs: 0, latencyMs: 0 });
+    expect(again.log.filter((l) => l.ev.k === "smsSent")).toHaveLength(1);
+  });
+
+  it("marks a message failed when the line is down", async () => {
+    await runCommand(db, "session-a", sick);
+    const s1 = await runCommand(db, "session-a", { type: "assign", visitId: visitId("m1"), cleanerId: "c2" });
+    const s2 = await sendMessage(db, "session-a", s1.messages[0].id, "down", { baseDelayMs: 0, latencyMs: 0 });
+    expect(s2.messages[0].status).toBe("failed");
+  });
+
+  it("reset gives a clean session", async () => {
+    await runCommand(db, "session-a", sick);
+    const s = await resetSession(db, "session-a");
+    expect(s.world.absences).toHaveLength(0);
+    expect(s.log).toHaveLength(0);
+  });
+});

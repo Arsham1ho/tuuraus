@@ -1,7 +1,7 @@
-import { DISTRICTS } from "../data/seed";
-import type { Candidate } from "../domain/substitutes";
-import type { Point } from "../domain/types";
-import { useT } from "../i18n";
+import { DISTRICTS } from "../data/seed.js";
+import type { Candidate } from "../domain/substitutes.js";
+import type { Point } from "../domain/types.js";
+import { useT } from "../i18n.js";
 
 const W = 360;
 const H = 180;

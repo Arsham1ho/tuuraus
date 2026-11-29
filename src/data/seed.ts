@@ -5,8 +5,8 @@
  * start more than 30 minutes late, and no possible substitute at all.
  * The other weekdays are generated from a fixed random seed.
  */
-import { addDays, isWorkingDay, toMin, weekday } from "../domain/time";
-import type { Cleaner, Customer, History, Point, ServiceType, Visit, World } from "../domain/types";
+import { addDays, isWorkingDay, toMin, weekday } from "../domain/time.js";
+import type { Cleaner, Customer, History, Point, ServiceType, Visit, World } from "../domain/types.js";
 
 export const DEMO_TODAY = "2026-12-07";
 const DEMO_END = "2026-12-31";

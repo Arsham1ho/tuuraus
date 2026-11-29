@@ -1,7 +1,7 @@
-import type { Connection } from "../integrations/sms";
-import { useT } from "../i18n";
-import type { Message } from "../state/store";
-import { Avatar } from "./Avatar";
+import type { Connection } from "../integrations/sms.js";
+import { useT } from "../i18n.js";
+import type { Message } from "../state/store.js";
+import { Avatar } from "./Avatar.js";
 
 interface Props {
   messages: Message[];

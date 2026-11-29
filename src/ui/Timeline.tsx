@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef } from "react";
-import { RULES } from "../domain/rules";
-import { isAbsent } from "../domain/substitutes";
-import type { Visit, World } from "../domain/types";
-import { useT, type T } from "../i18n";
-import { Avatar } from "./Avatar";
+import { RULES } from "../domain/rules.js";
+import { isAbsent } from "../domain/substitutes.js";
+import type { Visit, World } from "../domain/types.js";
+import { useT, type T } from "../i18n.js";
+import { Avatar } from "./Avatar.js";
 
 export type Selection = { kind: "visit"; id: string } | { kind: "cleaner"; id: string } | null;
 

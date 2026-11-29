@@ -1,4 +1,4 @@
-import type { World } from "./types";
+import type { World } from "./types.js";
 
 export interface ReportLabels {
   headers: string[];

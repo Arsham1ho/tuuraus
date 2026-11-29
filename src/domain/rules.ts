@@ -1,4 +1,4 @@
-import type { Weights } from "./types";
+import type { Weights } from "./types.js";
 
 /**
  * Business rules in one place. They follow Kotova's public terms

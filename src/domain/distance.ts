@@ -1,5 +1,5 @@
-import { RULES } from "./rules";
-import type { DriveCost, Point } from "./types";
+import { RULES } from "./rules.js";
+import type { DriveCost, Point } from "./types.js";
 
 /** Straight-line distance in km (haversine). */
 export function straightKm(a: Point, b: Point): number {

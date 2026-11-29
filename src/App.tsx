@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DEMO_TODAY } from "./data/seed";
-import { dayReportCsv } from "./domain/report";
-import { nextWorkingDay, prevWorkingDay } from "./domain/time";
-import { I18nProvider, useT, type Lang } from "./i18n";
-import { gateway, sendWithRetry, type Connection } from "./integrations/sms";
-import { useStore, type Message } from "./state/store";
-import { CleanerPanel } from "./ui/CleanerPanel";
-import { StepPanel, Stepper } from "./ui/Flow";
-import { Icon } from "./ui/Icon";
-import { Logo } from "./ui/Logo";
-import { SettingsMenu } from "./ui/SettingsMenu";
-import { Timeline, type Preview, type Selection } from "./ui/Timeline";
-import { VisitPanel } from "./ui/VisitPanel";
+import { DEMO_TODAY } from "./data/seed.js";
+import { dayReportCsv } from "./domain/report.js";
+import { nextWorkingDay, prevWorkingDay } from "./domain/time.js";
+import { I18nProvider, useT, type Lang } from "./i18n.js";
+import type { Connection } from "./integrations/sms.js";
+import { useStore, type Message } from "./state/store.js";
+import { CleanerPanel } from "./ui/CleanerPanel.js";
+import { StepPanel, Stepper } from "./ui/Flow.js";
+import { Icon } from "./ui/Icon.js";
+import { Logo } from "./ui/Logo.js";
+import { SettingsMenu } from "./ui/SettingsMenu.js";
+import { Timeline, type Preview, type Selection } from "./ui/Timeline.js";
+import { VisitPanel } from "./ui/VisitPanel.js";
 
 const LANG_KEY = "tuuraus-lang";
 const THEME_KEY = "tuuraus-theme";
@@ -41,17 +41,16 @@ export default function App() {
 
 function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (l: Lang) => void; theme: Theme; toggleTheme: () => void }) {
   const t = useT();
-  const [state, dispatch] = useStore();
+  const [state, dispatch, { mode, sync, send: sendMessage }] = useStore();
   const [selection, setSelection] = useState<Selection>(null);
   const [toast, setToast] = useState<"log" | "copied" | null>(null);
-  const [conn, setConn] = useState<Connection>(gateway.connection);
+  const [conn, setConn] = useState<Connection>("ok");
   const [preview, setPreviewState] = useState<Preview | null>(null);
   const setPreview = useCallback((p: Preview | null) => setPreviewState(p), []);
   const { world, date, flow } = state;
   const sideRef = useRef<HTMLElement>(null);
   const lastLog = useRef(state.log[0]?.id ?? 0);
 
-  useEffect(() => { gateway.connection = conn; }, [conn]);
 
   // Esc closes the details and returns to the current step.
   useEffect(() => {
@@ -88,18 +87,7 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
   const openToday = world.visits.filter((v) => v.date === date && v.status === "avoin");
   const confirmPending = world.visits.filter((v) => v.needsCustomerConfirm).length;
 
-  // Sends through the fake gateway with retries. Every attempt and the result go to the log.
-  const send = async (m: Message) => {
-    const customer = m.data.customer;
-    dispatch({ type: "msgUpdate", id: m.id, status: "sending", attempts: 1 });
-    const r = await sendWithRetry(gateway, m.id, {
-      onAttempt: (n, res) => {
-        if (!res.ok && n < 3) dispatch({ type: "msgUpdate", id: m.id, status: "sending", attempts: n + 1, ev: { k: "smsRetry", customer, attempt: n, error: res.error ?? "?" } });
-      },
-    });
-    if (r.ok) dispatch({ type: "msgUpdate", id: m.id, status: "sent", attempts: r.attempts, ev: r.duplicate ? { k: "smsDuplicate", customer } : { k: "smsSent", customer, attempts: r.attempts } });
-    else dispatch({ type: "msgUpdate", id: m.id, status: "failed", attempts: r.attempts, ev: { k: "smsGaveUp", customer, attempts: r.attempts } });
-  };
+  const send = (m: Message) => sendMessage(m, conn);
 
   const downloadReport = () => {
     const csv = dayReportCsv(world, date, {
@@ -138,6 +126,12 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
         </div>
         <Stepper state={state} dispatch={dispatch} />
         <div className="top-actions">
+          {mode !== "connecting" && (
+            <span className={`sync ${sync === "error" ? "err" : mode === "server" ? (sync === "saving" ? "busy" : "ok") : "off"}`}
+              role="status" title={sync === "error" ? t.syncError : mode === "server" ? (sync === "saving" ? t.syncSaving : t.syncServer) : t.syncLocal}>
+              <span className="sr-only">{sync === "error" ? t.syncError : mode === "server" ? t.syncServer : t.syncLocal}</span>
+            </span>
+          )}
           <SettingsMenu lang={lang} setLang={setLang} theme={theme} toggleTheme={toggleTheme}
             onReset={() => { if (confirm(t.resetConfirm)) { dispatch({ type: "reset" }); setSelection(null); } }} />
         </div>

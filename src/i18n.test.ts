@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeT, type MessageData } from "./i18n";
+import { makeT, type MessageData } from "./i18n.js";
 
 const fi = makeT("fi");
 const en = makeT("en");

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildWorld, DEMO_TODAY } from "../data/seed";
-import { travelMin } from "./distance";
-import { nextFreeSlots } from "./reschedule";
-import { RULES, WEIGHTS } from "./rules";
-import { evaluate, rankSubstitutes, startOptions, weekHours } from "./substitutes";
-import { fmtDate, fmtHours, fmtTime, isWorkingDay, nextWorkingDay, toMin, weekStart } from "./time";
-import type { Cleaner, Visit, World } from "./types";
+import { buildWorld, DEMO_TODAY } from "../data/seed.js";
+import { travelMin } from "./distance.js";
+import { nextFreeSlots } from "./reschedule.js";
+import { RULES, WEIGHTS } from "./rules.js";
+import { evaluate, rankSubstitutes, startOptions, weekHours } from "./substitutes.js";
+import { fmtDate, fmtHours, fmtTime, isWorkingDay, nextWorkingDay, toMin, weekStart } from "./time.js";
+import type { Cleaner, Visit, World } from "./types.js";
 
 const sick = (w: World, cleanerId: string, from = DEMO_TODAY, to = from) =>
   w.absences.push({ cleanerId, from, to, reason: "sairas" });
@@ -189,7 +189,7 @@ describe("no substitute: propose a new time", () => {
 
 describe("automatic fill", () => {
   it("covers what it can, hardest first, and leaves the impossible visit open", async () => {
-    const { autoAssign } = await import("./auto");
+    const { autoAssign } = await import("./auto.js");
     const w = buildWorld();
     sick(w, "c1");
     w.visits = w.visits.map((v) => (v.cleanerId === "c1" && v.date === DEMO_TODAY ? { ...v, cleanerId: null, status: "avoin" } : v));
@@ -199,7 +199,7 @@ describe("automatic fill", () => {
   });
 
   it("never double-books after several automatic choices", async () => {
-    const { autoAssign } = await import("./auto");
+    const { autoAssign } = await import("./auto.js");
     const w = buildWorld();
     for (const id of ["c1", "c2"]) sick(w, id);
     w.visits = w.visits.map((v) => (["c1", "c2"].includes(v.cleanerId ?? "") && v.date === DEMO_TODAY ? { ...v, cleanerId: null, status: "avoin" } : v));
@@ -226,14 +226,14 @@ describe("weights", () => {
 
 describe("cost and report", () => {
   it("prices a drive with kilometres and paid time", async () => {
-    const { driveCost } = await import("./distance");
+    const { driveCost } = await import("./distance.js");
     const a = { lat: 60.163, lng: 24.913 }, b = { lat: 60.158, lng: 24.875 };
     const c = driveCost(a, b);
     expect(c.eur).toBeCloseTo(c.km * RULES.mileageEurPerKm + (c.min / 60) * RULES.wageEurPerHour * RULES.sideCostFactor, 1);
   });
 
   it("writes one CSV row per visit with Finnish-friendly separators", async () => {
-    const { dayReportCsv } = await import("./report");
+    const { dayReportCsv } = await import("./report.js");
     const w = buildWorld();
     const csv = dayReportCsv(w, DEMO_TODAY, {
       headers: ["Päivä", "Aika", "Asiakas", "Alue", "Palvelu", "Vakiosiivooja", "Tekijä", "Tila", "Vahvistus", "km", "€"],
@@ -248,7 +248,7 @@ describe("cost and report", () => {
 
 describe("undo", () => {
   it("restores the plan before the last change, once", async () => {
-    const { reducer, initialState } = await import("../state/store");
+    const { reducer, initialState } = await import("../state/store.js");
     let s = initialState();
     s = reducer(s, { type: "markSick", cleanerId: "c1", from: DEMO_TODAY, to: DEMO_TODAY });
     const m1 = s.world.visits.find((v) => v.customerId === "m1" && v.date === DEMO_TODAY)!;

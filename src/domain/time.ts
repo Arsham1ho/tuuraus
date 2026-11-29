@@ -1,4 +1,4 @@
-import { HOLIDAYS } from "./rules";
+import { HOLIDAYS } from "./rules.js";
 
 /** "09:30" -> 570 */
 export function toMin(hhmm: string): number {

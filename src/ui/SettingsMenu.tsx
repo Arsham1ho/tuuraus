@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { useT, type Lang } from "../i18n";
-import { Icon } from "./Icon";
-import { Segmented } from "./Segmented";
+import { useT, type Lang } from "../i18n.js";
+import { Icon } from "./Icon.js";
+import { Segmented } from "./Segmented.js";
 
 /** One button in the header for the rarely used settings: language, theme, reset. */
 export function SettingsMenu({ lang, setLang, theme, toggleTheme, onReset }: {

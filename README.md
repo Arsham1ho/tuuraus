@@ -24,7 +24,8 @@ Jokaisen muutoksen voi kumota ilmoituksen **Kumoa**-painikkeesta. **Palauta esim
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173 (selaintila, ei taustajärjestelmää)
+npm run dev:api    # sama + oikea API muistissa toimivaa Postgresia vasten (pg-mem)
 npm test           # yksikkötestit (Vitest)
 npx playwright install chromium   # kerran
 npm run e2e        # selaintestit (Playwright)
@@ -32,6 +33,25 @@ npm run build      # tuotantoversio kansioon dist/
 ```
 
 Vaatii Node.js 20 tai uudemman.
+
+## Taustajärjestelmä (API + Postgres)
+
+Sama liiketoimintalogiikka (`src/domain`, `src/state/reducer.ts`) ajetaan sekä selaimessa että palvelimella, joten säännöt ovat yhdessä paikassa.
+
+| Reitti | Tarkoitus |
+|---|---|
+| `GET /api/state` | Istunnon tilanne (käynnit, poissaolot, viestit, loki) |
+| `POST /api/command` | Yksi suunnittelutoiminto, esim. `{ "action": { "type": "assign", "visitId": "…", "cleanerId": "c2" } }` |
+| `POST /api/send` | Asiakasviestin lähetys simuloidun tekstiviestipalvelun kautta, uudelleenyritykset palvelimella |
+| `POST /api/reset` | Uusi esimerkkidata tälle istunnolle |
+| `GET /api/health` | Onko API ja tietokanta käytettävissä |
+
+- **Jokaisella kävijällä oma hiekkalaatikko:** selain luo anonyymin istuntotunnuksen (`X-Session-Id`), joten arvioijat eivät näe toistensa muutoksia.
+- **Luotettava tiedonsiirto:** jokaisella komennolla on `Idempotency-Key`; jos selain lähettää saman komennon uudelleen verkkovirheen jälkeen, se suoritetaan vain kerran. Komento ajetaan tietokantatransaktiossa, ja tekstiviestin toimitus kirjataan tauluun, joten samaa viestiä ei toimiteta kahdesti.
+- **Syötteiden tarkistus:** palvelin hyväksyy vain sallitut toiminnot ja tarkistaa tunnisteet ja päivämäärät ennen tietokantaa.
+- **Käyttöliittymä:** muutos näkyy heti, tallennetaan taustalla järjestyksessä, ja jos tallennus epäonnistuu, näkymä palaa viimeiseen tallennettuun tilaan. Otsikon piste kertoo tilan (vihreä = palvelimella, harmaa = selaintila).
+- **Ilman tietokantaa** sovellus toimii selaintilassa, joten demo ei koskaan ole rikki.
+- **Testit:** palvelinlogiikka testataan muistissa toimivaa Postgresia vasten (pg-mem), ja kaksi selaintestiä ajetaan oikeaa API:a vasten.
 
 ## Ratkaistu ongelma
 
@@ -66,8 +86,8 @@ Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän saira
 
 ## Testaus
 
-- **33 yksikkötestiä (Vitest)** säännöille, automaattiselle täytölle, painoille, kustannuksille, raportille, viestipalvelun uudelleenyrityksille ja käännöksille: poissa oleva ei saa ehdotusta, allergia estää, ikkunanpesu vain koulutetuille, ajomatka huomioidaan, viikkotunnit eivät ylity, ei päällekkäisyyksiä, kodin tunteva sijoittuu korkeammalle, 30 min raja, uusi aika ei osu viikonloppuun, pyhäpäivään tai klo 8–18 ulkopuolelle.
-- **7 selaintestiä (Playwright):** koko viisivaiheinen työnkulku esikatseluineen ja kumoamisineen, koko työnkulku kaikkine poikkeuksineen, automaattinen täyttö ja asiakkaan vastaus, painojen säätö, viestien lähetys epävakaalla yhteydellä, raportin lataus, tilan säilyminen ja palautus sekä kielen vaihto.
+- **42 yksikkötestiä (Vitest)**, joista 9 palvelimelle Postgres-tietokantaa vasten, säännöille, automaattiselle täytölle, painoille, kustannuksille, raportille, viestipalvelun uudelleenyrityksille ja käännöksille: poissa oleva ei saa ehdotusta, allergia estää, ikkunanpesu vain koulutetuille, ajomatka huomioidaan, viikkotunnit eivät ylity, ei päällekkäisyyksiä, kodin tunteva sijoittuu korkeammalle, 30 min raja, uusi aika ei osu viikonloppuun, pyhäpäivään tai klo 8–18 ulkopuolelle.
+- **9 selaintestiä (Playwright)**, joista 2 oikeaa API:a vasten: koko viisivaiheinen työnkulku esikatseluineen ja kumoamisineen, koko työnkulku kaikkine poikkeuksineen, automaattinen täyttö ja asiakkaan vastaus, painojen säätö, viestien lähetys epävakaalla yhteydellä, raportin lataus, tilan säilyminen ja palautus sekä kielen vaihto.
 - **Käsin:** puhelimen ja tietokoneen näytöllä, näppäimistöllä, sivun päivitys.
 - Käytin tekoälytyökalua (Claude Code) koodin kirjoittamisen apuna. Määrittelin säännöt itse, luin koodin ja varmistin toiminnan testeillä sekä käymällä jokaisen näkymän läpi.
 
@@ -75,7 +95,7 @@ Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän saira
 
 - Oikea reititys ajomatkoille (nyt arvio linnuntiestä).
 - Asiakkaan sairastapaus sekä 14 päivän peruutussääntö laskutukseen.
-- Kirjautuminen ja roolit, oikea tietokanta ja integraatio toiminnanohjausjärjestelmän kalentereihin.
+- Kirjautuminen ja roolit sekä integraatio toiminnanohjausjärjestelmän kalentereihin (nyt viitetiedot tulevat esimerkkidatasta).
 - Oikea tekstiviestipalvelu (nyt simuloitu palvelu selaimessa).
 - Lomat ja useamman päivän poissaolot suunnitellusti etukäteen, ei vain sairastumiset.
 - Painojen tallennus yrityksen asetuksiksi (nyt ne tallentuvat vain selaimeen).
@@ -85,7 +105,9 @@ Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän saira
 ```
 src/domain/   säännöt: types, rules, time, distance, substitutes, reschedule, messages (+ testit)
 src/data/     kuvitteellinen esimerkkidata
-src/state/    sovelluksen tila, toiminnot ja tapahtumaloki
+src/state/    tila: reducer (jaettu palvelimen kanssa), selaimen tallennus ja API-asiakas
+server/       tietokantakerros, istunnot, komennot, viestipalvelu (+ testit)
+api/          Vercel-funktiot: state, command, send, reset, health
 src/i18n.tsx  suomen- ja englanninkieliset tekstit
 src/ui/       päivänäkymä, käynnin ja siivoojan paneelit
 e2e/          Playwright-testit

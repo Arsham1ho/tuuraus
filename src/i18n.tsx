@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
-import type { Reason, RejectReason } from "./domain/substitutes";
-import { fmtDate, fmtHours, fmtTime, type Lang } from "./domain/time";
-import type { Access, Customer, Pet, ServiceType } from "./domain/types";
+import type { Reason, RejectReason } from "./domain/substitutes.js";
+import { fmtDate, fmtHours, fmtTime, type Lang } from "./domain/time.js";
+import type { Access, Customer, Pet, ServiceType } from "./domain/types.js";
 
 export type { Lang };
 
@@ -24,7 +24,8 @@ export type LogEvent =
 
 export type ErrorEvent =
   | { k: "cannot"; cleaner: string; reason: RejectReason }
-  | { k: "taken"; reason: RejectReason };
+  | { k: "taken"; reason: RejectReason }
+  | { k: "saveFailed" };
 
 export interface MessageData {
   kind: "sub" | "resched";
@@ -242,6 +243,10 @@ const fi = {
   chipKey: "Avain toimistolta",
   footerShort: "Kuvitteellinen demo · ei yhteyttä oikeisiin järjestelmiin",
   chooseShort: "Valitse",
+  syncServer: "Tallennetaan palvelimelle (Postgres)",
+  syncSaving: "Tallennetaan…",
+  syncLocal: "Selaintila: muutokset vain tässä selaimessa",
+  syncError: "Tallennus epäonnistui",
   settings: "Asetukset",
   language: "Kieli",
   darkMode: "Tumma teema",
@@ -443,6 +448,10 @@ const en: Dict = {
   chipKey: "Key at office",
   footerShort: "Made-up demo · not connected to real systems",
   chooseShort: "Choose",
+  syncServer: "Saved on the server (Postgres)",
+  syncSaving: "Saving…",
+  syncLocal: "Browser mode: changes stay in this browser",
+  syncError: "Saving failed",
   settings: "Settings",
   language: "Language",
   darkMode: "Dark theme",
@@ -532,7 +541,9 @@ export function makeT(lang: Lang) {
   };
 
   const error = (e: ErrorEvent): string =>
-    e.k === "cannot"
+    e.k === "saveFailed"
+      ? (lang === "fi" ? "Muutosta ei voitu tallentaa palvelimelle, joten se peruttiin. Yritä uudelleen." : "The change could not be saved to the server, so it was undone. Please try again.")
+      : e.k === "cannot"
       ? (lang === "fi" ? `${e.cleaner} ei voi ottaa käyntiä: ${reject(e.reason)}.` : `${e.cleaner} can't take the visit: ${reject(e.reason)}.`)
       : (lang === "fi" ? `Aika ei ole enää vapaana: ${reject(e.reason)}.` : `That time is no longer free: ${reject(e.reason)}.`);
 

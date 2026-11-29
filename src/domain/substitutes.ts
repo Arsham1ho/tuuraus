@@ -1,7 +1,7 @@
-import { driveCost, travelMin } from "./distance";
-import { RULES, WEIGHTS } from "./rules";
-import { addDays, inRange, weekStart } from "./time";
-import type { Cleaner, Customer, DriveCost, Pet, Point, ServiceType, Visit, Weights, World } from "./types";
+import { driveCost, travelMin } from "./distance.js";
+import { RULES, WEIGHTS } from "./rules.js";
+import { addDays, inRange, weekStart } from "./time.js";
+import type { Cleaner, Customer, DriveCost, Pet, Point, ServiceType, Visit, Weights, World } from "./types.js";
 
 /** Why a cleaner fits. Codes, not text, so the UI can show them in any language. */
 export type Reason =

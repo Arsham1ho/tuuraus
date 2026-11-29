@@ -746,3 +746,12 @@ footer { color: var(--muted); font-size: var(--fs-xs); text-align: center; paddi
   .tags .tag { font-size: 12.5px; padding: 4px 10px; }
 }
 @media (max-width: 960px) { .tl-row.tl-head { min-height: 26px; } }
+
+/* save status: one dot, details in the tooltip */
+.top-actions { display: flex; align-items: center; gap: 6px; }
+.sync { width: 10px; height: 10px; border-radius: 999px; background: var(--muted); margin: 0 6px; box-shadow: 0 0 0 3px var(--well); }
+.sync.ok { background: var(--good); box-shadow: 0 0 0 3px var(--good-soft); }
+.sync.busy { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); animation: pulse 1s var(--ease) infinite; }
+.sync.err { background: var(--bad); box-shadow: 0 0 0 3px var(--bad-soft); }
+.sync.off { background: var(--line-strong); }
+@keyframes pulse { 50% { transform: scale(0.7); } }

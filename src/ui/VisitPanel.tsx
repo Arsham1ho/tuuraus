@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
-import { nextFreeSlots } from "../domain/reschedule";
-import { WEIGHTS } from "../domain/rules";
-import { rankSubstitutes, type Candidate, type Reason } from "../domain/substitutes";
-import type { Visit, Weights, World } from "../domain/types";
-import { useT } from "../i18n";
-import type { Action } from "../state/store";
-import { Avatar } from "./Avatar";
-import { Icon } from "./Icon";
-import { MiniMap } from "./MiniMap";
-import type { Preview } from "./Timeline";
+import { nextFreeSlots } from "../domain/reschedule.js";
+import { WEIGHTS } from "../domain/rules.js";
+import { rankSubstitutes, type Candidate, type Reason } from "../domain/substitutes.js";
+import type { Visit, Weights, World } from "../domain/types.js";
+import { useT } from "../i18n.js";
+import type { Action } from "../state/store.js";
+import { Avatar } from "./Avatar.js";
+import { Icon } from "./Icon.js";
+import { MiniMap } from "./MiniMap.js";
+import type { Preview } from "./Timeline.js";
 
 const TONE = { suunniteltu: "neutral", avoin: "bad", tuurattu: "accent", siirretty: "accent" } as const;
 

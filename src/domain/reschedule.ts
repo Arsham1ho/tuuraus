@@ -1,7 +1,7 @@
-import { evaluate, rankSubstitutes, type Candidate } from "./substitutes";
-import { nextWorkingDay } from "./time";
-import { RULES, WEIGHTS } from "./rules";
-import type { Visit, Weights, World } from "./types";
+import { evaluate, rankSubstitutes, type Candidate } from "./substitutes.js";
+import { nextWorkingDay } from "./time.js";
+import { RULES, WEIGHTS } from "./rules.js";
+import type { Visit, Weights, World } from "./types.js";
 
 export interface SlotOption {
   date: string;

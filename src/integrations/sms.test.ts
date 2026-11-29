@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FakeSmsGateway, sendWithRetry } from "./sms";
+import { FakeSmsGateway, sendWithRetry } from "./sms.js";
 
 const fast = () => { const g = new FakeSmsGateway(); g.latencyMs = 0; return g; };
 

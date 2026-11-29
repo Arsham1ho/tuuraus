@@ -1,6 +1,6 @@
-import { WEIGHTS } from "./rules";
-import { rankSubstitutes, type Candidate } from "./substitutes";
-import type { Visit, Weights, World } from "./types";
+import { WEIGHTS } from "./rules.js";
+import { rankSubstitutes, type Candidate } from "./substitutes.js";
+import type { Visit, Weights, World } from "./types.js";
 
 export interface AutoResult {
   /** Visits that got a substitute, in the order they were decided. */

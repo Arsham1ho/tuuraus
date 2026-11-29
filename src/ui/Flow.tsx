@@ -1,16 +1,16 @@
 import { useState } from "react";
-import { isAbsent } from "../domain/substitutes";
-import { inRange, nextWorkingDay } from "../domain/time";
-import type { Visit, World } from "../domain/types";
-import type { Connection } from "../integrations/sms";
-import { useT } from "../i18n";
-import type { Action, Message, State, Step } from "../state/store";
-import { Avatar, AvatarStack } from "./Avatar";
-import { Icon } from "./Icon";
-import { Messages } from "./Messages";
-import { Segmented } from "./Segmented";
-import type { Preview } from "./Timeline";
-import { VisitPanel } from "./VisitPanel";
+import { isAbsent } from "../domain/substitutes.js";
+import { inRange, nextWorkingDay } from "../domain/time.js";
+import type { Visit, World } from "../domain/types.js";
+import type { Connection } from "../integrations/sms.js";
+import { useT } from "../i18n.js";
+import type { Action, Message, State, Step } from "../state/store.js";
+import { Avatar, AvatarStack } from "./Avatar.js";
+import { Icon } from "./Icon.js";
+import { Messages } from "./Messages.js";
+import { Segmented } from "./Segmented.js";
+import type { Preview } from "./Timeline.js";
+import { VisitPanel } from "./VisitPanel.js";
 
 /** The visits touched by the absence being handled, in time order. */
 export function affectedVisits(world: World, s: State): Visit[] {
