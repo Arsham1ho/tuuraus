@@ -3,6 +3,7 @@ import { RULES } from "../domain/rules";
 import { isAbsent } from "../domain/substitutes";
 import type { Visit, World } from "../domain/types";
 import { useT, type T } from "../i18n";
+import { Avatar } from "./Avatar";
 
 export type Selection = { kind: "visit"; id: string } | { kind: "cleaner"; id: string } | null;
 
@@ -138,8 +139,11 @@ export function Timeline({ world, date, selection, onSelect, preview }: Props) {
             <div key={c.id} className={`tl-row${absent ? " absent" : ""}${ghost ? " previewing" : ""}`}>
               <div className="tl-label">
                 <button type="button" className="who-btn" onClick={() => onSelect({ kind: "cleaner", id: c.id })} aria-pressed={active}>
-                  <span className="who"><Name full={c.name} /></span>
-                  <span className="sub">{absent ? <span className="sick">{t.sick}</span> : c.homeDistrict}</span>
+                  <Avatar name={c.name} size={34} muted={absent} />
+                  <span className="who-text">
+                    <span className="who"><Name full={c.name} /></span>
+                    <span className="sub">{absent ? <span className="sick">{t.sick}</span> : c.homeDistrict}</span>
+                  </span>
                 </button>
               </div>
               <div className="tl-track">

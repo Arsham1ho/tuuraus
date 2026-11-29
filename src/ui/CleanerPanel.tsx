@@ -3,6 +3,7 @@ import { nextWorkingDay } from "../domain/time";
 import type { Cleaner, World } from "../domain/types";
 import { useT } from "../i18n";
 import type { Action } from "../state/store";
+import { Avatar } from "./Avatar";
 
 interface Props {
   world: World;
@@ -24,10 +25,13 @@ export function CleanerPanel({ world, cleaner, date, dispatch, onOpenVisit }: Pr
 
   return (
     <div className="panel">
-      <header className="p-head">
-        <span className={`status ${absent ? "t-bad" : "t-neutral"}`}>{absent ? t.sick : t.cleaner}</span>
-        <h2>{cleaner.name}</h2>
-        <p className="p-when">{t.homeArea(cleaner.homeDistrict)}</p>
+      <header className="p-head with-face">
+        <Avatar name={cleaner.name} size={56} muted={absent} />
+        <div>
+          <span className={`status ${absent ? "t-bad" : "t-neutral"}`}>{absent ? t.sick : t.cleaner}</span>
+          <h2>{cleaner.name}</h2>
+          <p className="p-when">{t.homeArea(cleaner.homeDistrict)}</p>
+        </div>
       </header>
 
       <dl className="facts">

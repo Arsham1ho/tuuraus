@@ -5,6 +5,7 @@ import type { Visit, World } from "../domain/types";
 import type { Connection } from "../integrations/sms";
 import { useT } from "../i18n";
 import type { Action, Message, State, Step } from "../state/store";
+import { Avatar, AvatarStack } from "./Avatar";
 import { Icon } from "./Icon";
 import { Messages } from "./Messages";
 import { Segmented } from "./Segmented";
@@ -83,10 +84,10 @@ export function StepPanel(p: PanelProps) {
   const open = aff.filter((v) => v.status === "avoin");
   const cleaner = world.cleaners.find((c) => c.id === flow.cleanerId);
   const go = (step: Step) => dispatch({ type: "flowGo", step });
-  const nav = (back?: Step, next?: { step: Step; label?: string; primary?: boolean }) => (
+  const nav = (next: { step: Step; label?: string; primary?: boolean }) => (
     <div className="flow-nav">
-      {back ? <button type="button" className="btn ghost" onClick={() => go(back)}><Icon name="left" size={16} />{t.back}</button> : <span />}
-      {next && <button type="button" className={`btn ${next.primary === false ? "secondary" : "primary"}`} onClick={() => go(next.step)}>{next.label ?? t.next}<Icon name="right" size={16} /></button>}
+      <span />
+      {<button type="button" className={`btn ${next.primary === false ? "secondary" : "primary"}`} onClick={() => go(next.step)}>{next.label ?? t.next}<Icon name="right" size={16} /></button>}
     </div>
   );
   const custName = (v: Visit) => world.customers.find((c) => c.id === v.customerId)!.name;
@@ -107,8 +108,8 @@ export function StepPanel(p: PanelProps) {
             return (
               <li key={v.id}>
                 <button type="button" className="vrow" onClick={() => p.onOpenVisit(v.id)}>
-                  <span className="vtime">{t.time(v.originalStart)}<small>{t.date(v.originalDate).split(" ")[0]}</small></span>
-                  <span className="vbody"><b>{custName(v)}</b><span className="muted">{t.service(v.service)}{sub && v.status !== "avoin" ? ` · ${sub.name}` : ""}</span></span>
+                  <Avatar name={custName(v)} size={34} home />
+                  <span className="vbody"><b>{custName(v)}</b><span className="muted">{t.time(v.originalStart)} · {t.service(v.service)}{sub && v.status !== "avoin" ? ` · ${sub.name}` : ""}</span></span>
                   <span className={`chip st-${v.status}`}>{t.s5Statuses[v.status]}</span>
                 </button>
               </li>
@@ -125,7 +126,7 @@ export function StepPanel(p: PanelProps) {
             )}
             <button type="button" className={`btn ${open.length > 1 ? "secondary" : "primary"}`} onClick={() => go(3)}>{t.s2OneByOne}</button>
           </div>
-        ) : nav(1, { step: 4 })}
+        ) : nav({ step: 4 })}
       </div>
     );
   }
@@ -147,11 +148,12 @@ export function StepPanel(p: PanelProps) {
         ) : (
           <>
             <div className="done-card">
+              <AvatarStack names={[...new Set(aff.map((v) => world.cleaners.find((x) => x.id === v.cleanerId)?.name).filter((n): n is string => !!n))]} size={44} />
               <span className="done-mark"><Icon name="check" size={20} /></span>
               <h2>{t.s3Done}</h2>
 
             </div>
-            {nav(2, { step: 4 })}
+            {nav({ step: 4 })}
           </>
         )}
       </div>
@@ -171,7 +173,7 @@ export function StepPanel(p: PanelProps) {
         <div className="flow-msgs">
           <Messages messages={msgs} conn={p.conn} setConn={p.setConn} send={p.send} onCopied={p.onCopied} emptyText={t.s4None} />
         </div>
-        {nav(3, { step: 5, primary: allSent || msgs.length === 0 })}
+        {nav({ step: 5, primary: allSent || msgs.length === 0 })}
       </div>
     );
   }
@@ -201,12 +203,12 @@ export function StepPanel(p: PanelProps) {
           return (
             <li key={v.id}>
               <div className="sum-main">
-                <b>{custName(v)}</b>
+                <span className="sum-who"><Avatar name={custName(v)} size={30} home /><b>{custName(v)}</b></span>
                 <span className="muted">{t.date(v.originalDate)} {t.time(v.originalStart)}</span>
               </div>
               <div className="sum-result">
                 <span className={`chip st-${v.status}${v.needsCustomerConfirm ? " confirm" : ""}`}>{v.needsCustomerConfirm ? t.confirmShort : t.s5Statuses[v.status]}</span>
-                {sub && v.status !== "avoin" && <span className="muted">{sub.name} · {v.date !== v.originalDate ? `${t.date(v.date)} ` : ""}{t.time(v.start)}</span>}
+                {sub && v.status !== "avoin" && <span className="sum-sub"><Avatar name={sub.name} size={22} /><span className="muted">{sub.name} · {v.date !== v.originalDate ? `${t.date(v.date)} ` : ""}{t.time(v.start)}</span></span>}
               </div>
               {v.needsCustomerConfirm && (
                 <div className="actions">
@@ -225,11 +227,8 @@ export function StepPanel(p: PanelProps) {
         </details>
       )}
       <div className="flow-nav">
-        <button type="button" className="btn ghost" onClick={() => go(4)}><Icon name="left" size={16} />{t.back}</button>
-        <div className="row-end">
-          <button type="button" className="btn secondary" onClick={p.onReport}>{t.report}</button>
-          <button type="button" className="btn primary" onClick={() => dispatch({ type: "flowNew" })}>{t.s5New}</button>
-        </div>
+        <button type="button" className="link" onClick={p.onReport}>{t.report}</button>
+        <button type="button" className="btn primary" onClick={() => dispatch({ type: "flowNew" })}>{t.s5New}</button>
       </div>
     </div>
   );
@@ -258,6 +257,7 @@ function StepOne({ state, dispatch }: PanelProps) {
           return (
             <button key={c.id} type="button" role="radio" aria-checked={pick === c.id} className="pick-row" onClick={() => setPick(c.id)}>
               <span className="radio" aria-hidden="true" />
+              <Avatar name={c.name} size={38} muted={absent} />
               <span className="vbody"><b>{c.name}</b><span className="muted">{absent ? t.s1AlreadySick : t.s1Visits(day.length)}</span></span>
               <span className="minibar" aria-hidden="true">
                 {day.map((v) => <i key={v.id} className={`s-${v.service}${absent ? " off" : ""}`} style={{ left: `${((v.originalStart - 480) / 600) * 100}%`, width: `${(v.durationMin / 600) * 100}%` }} />)}

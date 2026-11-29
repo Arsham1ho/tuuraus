@@ -13,7 +13,7 @@ test("cleaner falls sick: substitute, late start and new time", async ({ page })
   const top = page.locator(".cand").first();
   await expect(top).toContainText("Satu Rinne");
   await expect(top).toContainText("Tuntee kodin · 3");
-  await top.getByRole("button", { name: "Valitse tuuraajaksi" }).click();
+  await page.getByRole("button", { name: "Valitse tuuraajaksi" }).click();
 
   // Only option starts 45 min late, so the customer must confirm
   await page.getByRole("button", { name: /^Rantanen/ }).click();
@@ -23,7 +23,7 @@ test("cleaner falls sick: substitute, late start and new time", async ({ page })
 
   // A manual pick that breaks a rule is refused
   await page.getByRole("button", { name: /^Lindholm/ }).click();
-  await page.locator("summary", { hasText: "Valitse joku muu käsin" }).click();
+  await page.locator("summary", { hasText: "Lisätiedot" }).click();
   await page.locator("#ov").selectOption({ label: "Hanna Peltonen" });
   await page.getByRole("button", { name: "Tarkista ja valitse" }).click();
   await expect(page.getByRole("alert")).toContainText("Allergia: koira");
@@ -47,12 +47,14 @@ test("state survives a refresh and reset restores the sample data", async ({ pag
   await page.reload();
   await expect(page.getByTitle("3 käyntiä ilman siivoojaa")).toBeVisible();
   page.on("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Asetukset" }).click();
   await page.getByRole("button", { name: "Palauta esimerkkidata" }).click();
   await expect(page.getByTitle("Kaikilla käynneillä on siivooja")).toBeVisible();
 });
 
 test("English switch translates the UI, reasons and messages", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Asetukset" }).click();
   await page.getByRole("tab", { name: "EN", exact: true }).click();
   await expect(page.getByTitle("Every visit has a cleaner")).toBeVisible();
   await page.getByRole("button", { name: /^Mikko Korhonen Kamppi/ }).click();
@@ -63,6 +65,7 @@ test("English switch translates the UI, reasons and messages", async ({ page }) 
   await page.getByRole("button", { name: /^Step 4/ }).click();
   await expect(page.locator(".flow-msgs .msgs li").first()).toContainText("Your home will be cleaned by Satu");
   await page.reload();
+  await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("tab", { name: "EN", exact: true })).toHaveAttribute("aria-selected", "true");
 });
 
@@ -92,7 +95,7 @@ test("scoring weights can be changed and reset", async ({ page }) => {
   await page.getByRole("button", { name: /^Mikko Korhonen Kamppi/ }).click();
   await page.getByRole("button", { name: "Sairas ma 7.12.", exact: true }).click();
   await page.getByRole("button", { name: /^Koivisto/ }).click();
-  await page.getByText("Miten pisteet lasketaan?").click();
+  await page.locator("summary", { hasText: "Lisätiedot" }).click();
   const top = page.locator(".cand").first();
   await expect(top).toContainText("100");
   await page.getByRole("slider", { name: /Tuntee kodin/ }).fill("0");
@@ -110,9 +113,9 @@ test("sending retries on a flaky line, the cost shows, and the day report downlo
   await page.getByRole("button", { name: "Valitse tuuraajaksi" }).first().click();
   await page.getByRole("button", { name: /^Vaihe 4/ }).click();
 
-  await page.getByRole("tab", { name: /Epävakaa/ }).click();
+  await page.locator("#conn").selectOption("flaky");
   const msg = page.locator(".flow-msgs .msgs li").first();
-  await msg.getByRole("button", { name: "Lähetä" }).click();
+  await page.locator(".flow-msgs").getByRole("button", { name: /Lähetä viesti/ }).click();
   await expect(msg).toContainText("Uusi yritys 2/3");
   await expect(msg).toContainText("Lähetetty", { timeout: 10000 });
   await page.getByRole("button", { name: /^Vaihe 5/ }).click();

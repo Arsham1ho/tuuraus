@@ -5,6 +5,7 @@ import { rankSubstitutes, type Candidate, type Reason } from "../domain/substitu
 import type { Visit, Weights, World } from "../domain/types";
 import { useT } from "../i18n";
 import type { Action } from "../state/store";
+import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { MiniMap } from "./MiniMap";
 import type { Preview } from "./Timeline";
@@ -97,22 +98,26 @@ export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onS
   const ranking = isOpen ? rankSubstitutes(world, visit, visit.date, weights) : null;
   const slots = ranking && ranking.candidates.length === 0 ? nextFreeSlots(world, visit, 3, weights) : [];
   const shown = ranking ? (showAll ? ranking.candidates : ranking.candidates.slice(0, 3)) : [];
-  const top = ranking?.candidates[0];
-  const previewOf = (k: Candidate): Preview => ({ cleanerId: k.cleaner.id, start: k.start, durationMin: visit.durationMin, label: c.name });
+  const [pick, setPick] = useState<string | null>(null);
+  const [slotIdx, setSlotIdx] = useState(0);
+  const selected: Candidate | undefined = ranking?.candidates.find((k) => k.cleaner.id === pick) ?? ranking?.candidates[0];
 
-  // Show the best choice in the timeline straight away; hovering another candidate moves the preview.
+  // The picked candidate (the best one at first) is shown in the timeline as a dashed outline.
   useEffect(() => {
-    onPreview(top ? { cleanerId: top.cleaner.id, start: top.start, durationMin: visit.durationMin, label: c.name } : null);
+    onPreview(selected ? { cleanerId: selected.cleaner.id, start: selected.start, durationMin: visit.durationMin, label: c.name } : null);
     return () => onPreview(null);
-  }, [top?.cleaner.id, top?.start, visit.id, visit.durationMin, c.name, onPreview]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selected?.cleaner.id, selected?.start, visit.id, visit.durationMin, c.name, onPreview]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="panel">
-      <header className="p-head">
+      <header className="p-head with-face">
+        <Avatar name={c.name} size={56} home />
+        <div>
         <span className={`status t-${TONE[visit.status]}`}>{t.status[visit.status]}</span>
         <h2>{c.name}</h2>
         <p className="p-when">{t.date(visit.date)} {t.at} {t.time(visit.start)}–{t.time(visit.start + visit.durationMin)}</p>
         {moved && <p className="was">{t.agreed(t.date(visit.originalDate), t.time(visit.originalStart))}</p>}
+        </div>
       </header>
 
       <ul className="tags" aria-label={t.details}>
@@ -123,8 +128,8 @@ export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onS
         <li className="tag">{t.accessOf(c.access)}</li>
       </ul>
       <dl className="who-line">
-        <div><dt>{t.regular}</dt><dd>{regular.name}</dd></div>
-        {current && current.id !== regular.id && <div><dt>{t.doneBy}</dt><dd>{current.name}</dd></div>}
+        <div className="who-face"><Avatar name={regular.name} size={30} muted={current?.id !== regular.id} /><div><dt>{t.regular}</dt><dd>{regular.name}</dd></div></div>
+        {current && current.id !== regular.id && <div className="who-face"><Avatar name={current.name} size={30} /><div><dt>{t.doneBy}</dt><dd>{current.name}</dd></div></div>}
       </dl>
 
       {visit.needsCustomerConfirm && (
@@ -158,43 +163,38 @@ export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onS
         </div>
       )}
 
-      {ranking && ranking.candidates.length > 0 && (
+      {ranking && ranking.candidates.length > 0 && selected && (
         <section className="p-sec">
           <h3>{t.suggested}</h3>
-          <ol className="cands">
-            {shown.map((k, i) => i > 0 ? (
-              <li key={k.cleaner.id} className="cand-row"
-                onMouseEnter={() => onPreview(previewOf(k))} onFocus={() => onPreview(previewOf(k))}
-                onMouseLeave={() => top && onPreview(previewOf(top))}>
-                <span className="cand-name">{k.cleaner.name}</span>
-                <span className="score">{k.score} {t.pts}</span>
-                <button type="button" className="btn secondary sm" aria-label={`${t.choose}: ${k.cleaner.name}`}
-                  onClick={() => dispatch({ type: "assign", visitId: visit.id, cleanerId: k.cleaner.id })}>{t.chooseShort}</button>
-              </li>
-            ) : (
-              <li key={k.cleaner.id} className={`cand${i === 0 ? " top" : ""}`}
-                onMouseEnter={() => onPreview(previewOf(k))} onFocus={() => onPreview(previewOf(k))}
-                onMouseLeave={() => top && onPreview(previewOf(top))}>
-                <div className="cand-head">
-                  <span className="cand-name">{k.cleaner.name}</span>
-                  {i === 0 && <span className="cand-best">{t.best}</span>}
-                  <span className="score" aria-label={t.scoreLabel(k.score)}>{k.score} {t.pts}</span>
-                </div>
-                <ul className="rchips" aria-label={k.reasons.map(t.reason).join(", ")}>
-                  {k.reasons.map((r) => <ReasonChip key={r.code} r={r} tone={reasonTone(r)} />)}
-                </ul>
-                <button type="button" className={`btn ${i === 0 ? "primary" : "secondary"}`}
-                  onClick={() => dispatch({ type: "assign", visitId: visit.id, cleanerId: k.cleaner.id })}>
-                  {t.choose}
-                </button>
-              </li>
-            ))}
+          <ol className="cands" role="radiogroup" aria-label={t.suggested}>
+            {shown.map((k, i) => {
+              const on = k.cleaner.id === selected.cleaner.id;
+              return (
+                <li key={k.cleaner.id} className={`cand${on ? " top" : ""}`}>
+                  <button type="button" role="radio" aria-checked={on} className="cand-opt" onClick={() => setPick(k.cleaner.id)}>
+                    <span className="radio" aria-hidden="true" />
+                    <Avatar name={k.cleaner.name} size={36} />
+                    <span className="cand-name">{k.cleaner.name}</span>
+                    {i === 0 && <span className="cand-best">{t.best}</span>}
+                    <span className="score" aria-label={t.scoreLabel(k.score)}>{k.score} {t.pts}</span>
+                  </button>
+                  {on && (
+                    <ul className="rchips" aria-label={k.reasons.map(t.reason).join(", ")}>
+                      {k.reasons.map((r) => <ReasonChip key={r.code} r={r} tone={reasonTone(r)} />)}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
           </ol>
           {ranking.candidates.length > 3 && (
             <button type="button" className="link" onClick={() => setShowAll(!showAll)}>
               {showAll ? t.showTop : t.showAll(ranking.candidates.length)}
             </button>
           )}
+          <button type="button" className="btn primary" onClick={() => dispatch({ type: "assign", visitId: visit.id, cleanerId: selected.cleaner.id })}>
+            {t.choose}
+          </button>
         </section>
       )}
 
@@ -202,61 +202,70 @@ export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onS
         <section className="p-sec">
           <div className="note bad">
             <p><b>{t.noSub(t.date(visit.date))}</b></p>
-            <p>{t.noSubBody}</p>
           </div>
           <h3>{t.freeTimes}</h3>
           {slots.length === 0 && <p className="muted">{t.noSlots}</p>}
-          <ul className="slots">
-            {slots.map((s, i) => (
-              <li key={s.date + s.cleanerId} className={`slot${i === 0 ? " top" : ""}`}>
-                <div className="slot-when">
-                  <b>{t.date(s.date)} {t.at} {t.time(s.start)}</b>
-                  <span className="muted">{s.cleanerName}{s.isRegular ? ` · ${t.isRegular}` : s.knows ? ` · ${t.knowsHome}` : ""}</span>
-                </div>
-                <button type="button" className={`btn ${i === 0 ? "primary" : "secondary"}`}
-                  onClick={() => dispatch({ type: "reschedule", visitId: visit.id, date: s.date, start: s.start, cleanerId: s.cleanerId })}>
-                  {t.propose}
-                </button>
-              </li>
-            ))}
+          <ul className="cands" role="radiogroup" aria-label={t.freeTimes}>
+            {slots.map((s, i) => {
+              const on = i === slotIdx;
+              return (
+                <li key={s.date + s.cleanerId} className={`cand${on ? " top" : ""}`}>
+                  <button type="button" role="radio" aria-checked={on} className="cand-opt" onClick={() => setSlotIdx(i)}>
+                    <span className="radio" aria-hidden="true" />
+                    <Avatar name={s.cleanerName} size={36} />
+                    <span className="cand-name">{t.date(s.date)} {t.at} {t.time(s.start)}</span>
+                    <span className="score">{s.cleanerName.split(" ")[0]}{s.isRegular ? ` · ${t.isRegular}` : ""}</span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
+          {slots[slotIdx] && (
+            <button type="button" className="btn primary"
+              onClick={() => { const sl = slots[slotIdx]; dispatch({ type: "reschedule", visitId: visit.id, date: sl.date, start: sl.start, cleanerId: sl.cleanerId }); }}>
+              {t.propose}
+            </button>
+          )}
         </section>
       )}
 
       {ranking && (
-        <div className="more">
-          {ranking.candidates.length > 0 && (
-            <details className="disclosure">
-              <summary>{t.showMap}</summary>
-              <MiniMap customer={c.location} district={c.district} candidates={ranking.candidates.slice(0, 3)} />
-            </details>
-          )}
-          {ranking.rejected.length > 0 && (
-            <details className="disclosure">
-              <summary>{t.whyNot} ({ranking.rejected.length})</summary>
-              <ul className="rejected">
-                {ranking.rejected.map((r) => <li key={r.cleaner.id}><b>{r.cleaner.name}</b><span className="muted">{t.reject(r.reason)}</span></li>)}
-              </ul>
-            </details>
-          )}
-          <details className="disclosure">
-            <summary>{t.howScore}</summary>
-            <WeightsEditor weights={weights} onChange={(w) => dispatch({ type: "setWeights", weights: w })} />
-          </details>
-          <details className="disclosure">
-            <summary>{t.override}</summary>
-            <form className="override" onSubmit={(e) => { e.preventDefault(); if (override) dispatch({ type: "assign", visitId: visit.id, cleanerId: override }); }}>
-              <label htmlFor="ov" className="sr-only">{t.override}</label>
-              <div className="row">
-                <select id="ov" value={override} onChange={(e) => setOverride(e.target.value)}>
-                  <option value="">{t.pickCleaner}</option>
-                  {world.cleaners.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                </select>
-                <button type="submit" className="btn secondary" disabled={!override}>{t.checkPick}</button>
-              </div>
-            </form>
-          </details>
-        </div>
+        <details className="disclosure more-fold">
+          <summary>{t.more}</summary>
+          <div className="fold-body">
+            {ranking.candidates.length > 0 && (
+              <section>
+                <h4>{t.showMap}</h4>
+                <MiniMap customer={c.location} district={c.district} candidates={ranking.candidates.slice(0, 3)} />
+              </section>
+            )}
+            {ranking.rejected.length > 0 && (
+              <section>
+                <h4>{t.whyNot} ({ranking.rejected.length})</h4>
+                <ul className="rejected">
+                  {ranking.rejected.map((r) => <li key={r.cleaner.id}><b>{r.cleaner.name}</b><span className="muted">{t.reject(r.reason)}</span></li>)}
+                </ul>
+              </section>
+            )}
+            <section>
+              <h4>{t.howScore}</h4>
+              <WeightsEditor weights={weights} onChange={(w) => dispatch({ type: "setWeights", weights: w })} />
+            </section>
+            <section>
+              <h4>{t.override}</h4>
+              <form className="override" onSubmit={(e) => { e.preventDefault(); if (override) dispatch({ type: "assign", visitId: visit.id, cleanerId: override }); }}>
+                <label htmlFor="ov" className="sr-only">{t.override}</label>
+                <div className="row">
+                  <select id="ov" value={override} onChange={(e) => setOverride(e.target.value)}>
+                    <option value="">{t.pickCleaner}</option>
+                    {world.cleaners.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                  </select>
+                  <button type="submit" className="btn secondary" disabled={!override}>{t.checkPick}</button>
+                </div>
+              </form>
+            </section>
+          </div>
+        </details>
       )}
     </div>
   );

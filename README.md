@@ -90,3 +90,7 @@ src/i18n.tsx  suomen- ja englanninkieliset tekstit
 src/ui/       päivänäkymä, käynnin ja siivoojan paneelit
 e2e/          Playwright-testit
 ```
+
+## Kuvat
+
+Henkilöiden piirroskuvat: [Notionists](https://www.dicebear.com/styles/notionists/) (Zoish, CC0 1.0), tehty selaimessa nimen perusteella DiceBear-kirjastolla. Kaikki henkilöt ovat kuvitteellisia.

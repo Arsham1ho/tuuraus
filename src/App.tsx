@@ -9,7 +9,7 @@ import { CleanerPanel } from "./ui/CleanerPanel";
 import { StepPanel, Stepper } from "./ui/Flow";
 import { Icon } from "./ui/Icon";
 import { Logo } from "./ui/Logo";
-import { Segmented } from "./ui/Segmented";
+import { SettingsMenu } from "./ui/SettingsMenu";
 import { Timeline, type Preview, type Selection } from "./ui/Timeline";
 import { VisitPanel } from "./ui/VisitPanel";
 
@@ -138,14 +138,8 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
         </div>
         <Stepper state={state} dispatch={dispatch} />
         <div className="top-actions">
-          <Segmented ariaLabel="Kieli / Language" value={lang} onChange={setLang}
-            options={[{ value: "fi", label: "FI" }, { value: "en", label: "EN" }]} />
-          <button type="button" className="btn ghost icon-btn" onClick={toggleTheme} aria-label={theme === "dark" ? t.themeLight : t.themeDark} title={theme === "dark" ? t.themeLight : t.themeDark}>
-            <Icon name={theme === "dark" ? "sun" : "moon"} size={17} />
-          </button>
-          <button type="button" className="btn ghost icon-btn" aria-label={t.reset} title={t.reset} onClick={() => { if (confirm(t.resetConfirm)) { dispatch({ type: "reset" }); setSelection(null); } }}>
-            <Icon name="reset" size={17} />
-          </button>
+          <SettingsMenu lang={lang} setLang={setLang} theme={theme} toggleTheme={toggleTheme}
+            onReset={() => { if (confirm(t.resetConfirm)) { dispatch({ type: "reset" }); setSelection(null); } }} />
         </div>
       </header>
 
