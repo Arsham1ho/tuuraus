@@ -26,12 +26,12 @@
   --accent-hover: #0a5fe0;
   --accent-soft: rgba(10, 108, 255, 0.1);
   --accent-line: rgba(10, 108, 255, 0.32);
-  --good: #0f9d63;
+  --good: #0b7a4c;
   --good-soft: rgba(15, 157, 99, 0.1);
-  --bad: #d93a3a;
+  --bad: #c02e2e;
   --bad-soft: rgba(217, 58, 58, 0.08);
   --bad-line: rgba(217, 58, 58, 0.35);
-  --warn: #b26a00;
+  --warn: #925600;
   --warn-soft: rgba(230, 150, 20, 0.12);
   --warn-line: rgba(200, 130, 10, 0.38);
   --highlight: #d4f36b;
@@ -44,10 +44,10 @@
   --muutto: #8656c9;
   --muutto-soft: rgba(134, 86, 201, 0.1);
   --hatch: rgba(217, 58, 58, 0.07);
-  --koti-solid: #3a6bd4;
+  --koti-solid: #335fc4;
   --ikkuna-solid: #0f7f74;
   --muutto-solid: #7a4cbd;
-  --warn-solid: #b56b00;
+  --warn-solid: #995a00;
   --on-bad: #ffffff;
 
   /* glass levels (from PrettyGit theme.css) */
@@ -325,15 +325,15 @@ b { font-weight: 600; }
 .s-ikkunanpesu { --svc: var(--ikkuna); --svc-solid: var(--ikkuna-solid); }
 .s-muuttosiivous { --svc: var(--muutto); --svc-solid: var(--muutto-solid); }
 .b-name { font-weight: 600; font-size: 13.5px; letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.b-meta { opacity: 0.92; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.b-sub { opacity: 0.78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b-meta { font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.b-sub { font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* states that need the planner: an empty slot, and a time the customer must confirm */
 .block.st-avoin { background: var(--solid); color: var(--bad); box-shadow: inset 0 0 0 1.5px var(--bad); background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--hatch) 6px 8px); }
-.block.st-avoin .b-meta, .block.st-avoin .b-sub { color: var(--bad); opacity: 1; }
+.block.st-avoin .b-meta, .block.st-avoin .b-sub { color: var(--bad); }
 .block.st-avoin .b-sub { font-weight: 600; }
 .block.st-avoin[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--bad), 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); }
 .block.confirm { background: var(--warn-solid); }
-.block:is(.st-tuurattu, .st-siirretty) .b-sub, .block.confirm .b-sub { opacity: 1; font-weight: 650; }
+.block:is(.st-tuurattu, .st-siirretty) .b-sub, .block.confirm .b-sub { font-weight: 650; }
 
 .legend { display: flex; flex-wrap: wrap; gap: var(--s4); padding: var(--s3) var(--s5) 0; font-size: var(--fs-2xs); color: var(--muted); border-top: 1px solid var(--line); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }

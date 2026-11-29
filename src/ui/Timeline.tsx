@@ -102,11 +102,11 @@ export function Timeline({ world, date, selection, onSelect, preview }: Props) {
         style={{ left: pct(v.start), width: `${(v.durationMin / SPAN) * 100}%` }}
         onClick={() => onSelect({ kind: "visit", id: v.id })}
         aria-pressed={selected}
-        aria-label={`${c.name} ${t.time(v.start)}–${t.time(v.start + v.durationMin)} ${st ?? c.district}, ${st ? c.district + ", " : ""}${t.service(v.service)}`}
       >
-        <span className="b-name">{c.name}</span>
-        <span className="b-meta">{t.time(v.start)}–{t.time(v.start + v.durationMin)}</span>
+        <span className="b-name">{c.name}</span>{" "}
+        <span className="b-meta">{t.time(v.start)}–{t.time(v.start + v.durationMin)}</span>{" "}
         <span className="b-sub">{st ?? c.district}</span>
+        <span className="sr-only">, {st ? c.district + ", " : ""}{t.service(v.service)}</span>
       </button>
     );
   };
