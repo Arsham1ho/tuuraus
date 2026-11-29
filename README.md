@@ -43,12 +43,13 @@ Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän saira
 - **Säännöt julkisten sopimusehtojen mukaan:** työaika arkisin 8–18, ei pyhäpäiviä, aloitusajassa 30 min liukuma.
 - **Liiketoimintalogiikka erillään käyttöliittymästä** puhtaina TypeScript-funktioina (`src/domain/`). Ne voi testata ilman käyttöliittymää ja siirtää sellaisenaan palvelimelle.
 - **React + TypeScript + Vite**, ei taustajärjestelmää eikä kirjautumista: esimerkkidata syntyy selaimessa, tila tallentuu selaimen muistiin ja palautusnappi aloittaa alusta. Arvioija pääsee kokeilemaan heti.
+- **Kaksi kieltä (FI/EN):** logiikka palauttaa perustelut koodeina, ja käyttöliittymä muuttaa ne tekstiksi valitulla kielellä. Sama koskee asiakasviestejä ja tapahtumalokia.
 - **Ajomatka arvioidaan** linnuntienä × 1,3, keskinopeus 30 km/h, vähintään 10 min siirtymä.
 
 ## Testaus
 
-- **18 yksikkötestiä (Vitest)** säännöille: poissa oleva ei saa ehdotusta, allergia estää, ikkunanpesu vain koulutetuille, ajomatka huomioidaan, viikkotunnit eivät ylity, ei päällekkäisyyksiä, kodin tunteva sijoittuu korkeammalle, 30 min raja, uusi aika ei osu viikonloppuun, pyhäpäivään tai klo 8–18 ulkopuolelle.
-- **2 selaintestiä (Playwright):** koko työnkulku kaikkine poikkeuksineen sekä tilan säilyminen ja palautus.
+- **22 yksikkötestiä (Vitest)** säännöille ja käännöksille: poissa oleva ei saa ehdotusta, allergia estää, ikkunanpesu vain koulutetuille, ajomatka huomioidaan, viikkotunnit eivät ylity, ei päällekkäisyyksiä, kodin tunteva sijoittuu korkeammalle, 30 min raja, uusi aika ei osu viikonloppuun, pyhäpäivään tai klo 8–18 ulkopuolelle.
+- **3 selaintestiä (Playwright):** koko työnkulku kaikkine poikkeuksineen, tilan säilyminen ja palautus sekä kielen vaihto.
 - **Käsin:** puhelimen ja tietokoneen näytöllä, näppäimistöllä, sivun päivitys.
 - Käytin tekoälytyökalua (Claude Code) koodin kirjoittamisen apuna. Määrittelin säännöt itse, luin koodin ja varmistin toiminnan testeillä sekä käymällä jokaisen näkymän läpi.
 
@@ -67,6 +68,7 @@ Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän saira
 src/domain/   säännöt: types, rules, time, distance, substitutes, reschedule, messages (+ testit)
 src/data/     kuvitteellinen esimerkkidata
 src/state/    sovelluksen tila, toiminnot ja tapahtumaloki
+src/i18n.tsx  suomen- ja englanninkieliset tekstit
 src/ui/       päivänäkymä, käynnin ja siivoojan paneelit
 e2e/          Playwright-testit
 ```

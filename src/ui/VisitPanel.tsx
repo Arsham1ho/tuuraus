@@ -1,102 +1,150 @@
 import { useState } from "react";
 import { nextFreeSlots } from "../domain/reschedule";
-import { rankSubstitutes } from "../domain/substitutes";
-import { fmtDate, fmtTime } from "../domain/time";
+import { rankSubstitutes, type Reason } from "../domain/substitutes";
 import type { Visit, World } from "../domain/types";
+import { useT } from "../i18n";
 import type { Action } from "../state/store";
+import { Avatar, Icon } from "./Icon";
 
-const SERVICE = { kotisiivous: "Kotisiivous", ikkunanpesu: "Ikkunanpesu", muuttosiivous: "Muuttosiivous" } as const;
-const STATUS = { suunniteltu: "Suunniteltu", avoin: "Ei siivoojaa", tuurattu: "Tuurattu", siirretty: "Siirretty uuteen aikaan" } as const;
+const TONE = { suunniteltu: "neutral", avoin: "bad", tuurattu: "accent", siirretty: "accent" } as const;
+
+function reasonIcon(r: Reason): { icon: "home" | "car" | "clock" | "calendar" | "key"; tone: string } {
+  switch (r.code) {
+    case "knows": return { icon: "home", tone: "good" };
+    case "newHome": return { icon: "home", tone: "quiet" };
+    case "drive": return { icon: "car", tone: "" };
+    case "startSame": return { icon: "clock", tone: "good" };
+    case "startSlide": return { icon: "clock", tone: "" };
+    case "startConfirm": return { icon: "clock", tone: "warn" };
+    case "hours": return { icon: "calendar", tone: "" };
+    case "key": return { icon: "key", tone: "warn" };
+  }
+}
 
 interface Props {
   world: World;
   visit: Visit;
   dispatch: (a: Action) => void;
   onOpenCleaner: (id: string) => void;
+  onShowMessages: () => void;
 }
 
-export function VisitPanel({ world, visit, dispatch, onOpenCleaner }: Props) {
+export function VisitPanel({ world, visit, dispatch, onOpenCleaner, onShowMessages }: Props) {
+  const t = useT();
   const [showAll, setShowAll] = useState(false);
   const [override, setOverride] = useState("");
   const c = world.customers.find((x) => x.id === visit.customerId)!;
   const regular = world.cleaners.find((x) => x.id === c.regularCleanerId)!;
   const current = world.cleaners.find((x) => x.id === visit.cleanerId);
   const isOpen = visit.status === "avoin";
+  const moved = visit.start !== visit.originalStart || visit.date !== visit.originalDate;
 
   const ranking = isOpen ? rankSubstitutes(world, visit) : null;
   const slots = ranking && ranking.candidates.length === 0 ? nextFreeSlots(world, visit) : [];
   const shown = ranking ? (showAll ? ranking.candidates : ranking.candidates.slice(0, 3)) : [];
-  const best = ranking?.candidates[0]?.score ?? 1;
+  const best = ranking?.candidates[0]?.score || 1;
 
   return (
     <div className="panel">
-      <p className="eyebrow">Käynti · {STATUS[visit.status]}</p>
-      <h2>{c.name}, {c.district}</h2>
+      <header className="p-head">
+        <span className={`badge t-${TONE[visit.status]}`}>{t.status[visit.status]}</span>
+        <h2>{c.name}</h2>
+        <p className="p-sub">{c.district} · {t.service(visit.service)}</p>
+      </header>
+
+      <div className="when">
+        <Icon name="calendar" size={16} />
+        <div>
+          <b>{t.date(visit.date)} {t.at} {t.time(visit.start)}–{t.time(visit.start + visit.durationMin)}</b>
+          {moved && <span className="was">{t.agreed(t.date(visit.originalDate), t.time(visit.originalStart))}</span>}
+        </div>
+      </div>
+
       <dl className="facts">
-        <dt>Aika</dt>
-        <dd>
-          {fmtDate(visit.date)} klo {fmtTime(visit.start)}–{fmtTime(visit.start + visit.durationMin)}
-          {(visit.start !== visit.originalStart || visit.date !== visit.originalDate) && (
-            <span className="was"> (sovittu {fmtDate(visit.originalDate)} klo {fmtTime(visit.originalStart)})</span>
-          )}
-        </dd>
-        <dt>Palvelu</dt><dd>{SERVICE[visit.service]}, {c.pkg}</dd>
-        <dt>Vakiosiivooja</dt><dd>{regular.name}</dd>
-        {current && current.id !== regular.id && <><dt>Tekijä nyt</dt><dd>{current.name}</dd></>}
-        <dt>Lemmikit</dt><dd>{c.pets.length ? c.pets.join(", ") : "ei"}</dd>
-        <dt>Sisäänpääsy</dt><dd>{c.access}</dd>
+        <div><dt><Icon name="user" size={14} />{t.regular}</dt><dd>{regular.name}</dd></div>
+        {current && current.id !== regular.id && <div><dt><Icon name="user" size={14} />{t.doneBy}</dt><dd>{current.name}</dd></div>}
+        <div><dt><Icon name="package" size={14} />{t.pkg}</dt><dd>{t.pkgOf(c.pkg)}</dd></div>
+        <div><dt><Icon name="paw" size={14} />{t.pets}</dt><dd>{c.pets.length ? c.pets.map(t.pet).join(", ") : t.noPets}</dd></div>
+        <div><dt><Icon name="key" size={14} />{t.access}</dt><dd>{t.accessOf(c.access)}</dd></div>
       </dl>
 
       {visit.needsCustomerConfirm && (
-        <p className="note warn">Aika muuttui yli 30 minuuttia. Asiakkaan pitää vahvistaa uusi aika ja oven avaus. Viestiluonnos on valmiina alla.</p>
+        <div className="callout warn">
+          <Icon name="clock" size={16} />
+          <p>{t.confirmNote} <button type="button" className="link" onClick={onShowMessages}>{t.showDraft}</button></p>
+        </div>
       )}
 
-      {visit.status === "suunniteltu" && (
-        <p className="note">Jos {regular.name.split(" ")[0]} ei pääse, merkitse hänet sairaaksi. Käynti siirtyy silloin tuurattavaksi.
-          <button type="button" className="link" onClick={() => onOpenCleaner(visit.cleanerId!)}>Avaa {current?.name}</button>
-        </p>
+      {(visit.status === "tuurattu" || visit.status === "siirretty") && !visit.needsCustomerConfirm && (
+        <div className="callout good">
+          <Icon name="check" size={16} />
+          <p>{t.coveredNote(current?.name ?? "")} <button type="button" className="link" onClick={onShowMessages}>{t.showDraft}</button></p>
+        </div>
+      )}
+
+      {visit.status === "suunniteltu" && current && (
+        <div className="callout">
+          <Icon name="info" size={16} />
+          <p>{t.plannedNote(current.name)}{" "}
+            <button type="button" className="link" onClick={() => onOpenCleaner(current.id)}>{t.openPerson(current.name)}</button></p>
+        </div>
       )}
 
       {ranking && ranking.candidates.length > 0 && (
-        <section>
-          <h3>Ehdotetut tuuraajat</h3>
+        <section className="p-sec">
+          <h3>{t.suggested}</h3>
           <ol className="cands">
             {shown.map((k, i) => (
               <li key={k.cleaner.id} className={`cand${i === 0 ? " top" : ""}`}>
                 <div className="cand-head">
-                  <span className="cand-name">{k.cleaner.name}</span>
-                  <span className="score" aria-label={`Pisteet ${k.score}`}>{k.score} p</span>
+                  <Avatar id={k.cleaner.id} name={k.cleaner.name} size={34} />
+                  <div className="cand-title">
+                    <span className="cand-name">{k.cleaner.name}</span>
+                    {i === 0 && <span className="cand-best">{t.best}</span>}
+                  </div>
+                  <span className="score"><b>{k.score}</b> {t.pts}</span>
                 </div>
-                <div className="bar"><span style={{ width: `${Math.max(6, (k.score / best) * 100)}%` }} /></div>
-                <ul className="chips">{k.reasons.map((r) => <li key={r} className={r.includes("vahvista") ? "chip warn" : "chip"}>{r}</li>)}</ul>
-                <button type="button" className="btn primary" onClick={() => dispatch({ type: "assign", visitId: visit.id, cleanerId: k.cleaner.id })}>
-                  Valitse tuuraajaksi
+                <div className="meter" role="img" aria-label={t.scoreLabel(k.score)}><span style={{ width: `${Math.max(6, (k.score / best) * 100)}%` }} /></div>
+                <ul className="reasons">
+                  {k.reasons.map((r) => {
+                    const ri = reasonIcon(r);
+                    const text = t.reason(r);
+                    return <li key={r.code} className={ri.tone ? `r-${ri.tone}` : ""}><Icon name={ri.icon} size={14} />{text}</li>;
+                  })}
+                </ul>
+                <button type="button" className={`btn ${i === 0 ? "primary" : "secondary"} block-btn`}
+                  onClick={() => dispatch({ type: "assign", visitId: visit.id, cleanerId: k.cleaner.id })}>
+                  {t.choose}
                 </button>
               </li>
             ))}
           </ol>
           {ranking.candidates.length > 3 && (
-            <button type="button" className="link" onClick={() => setShowAll(!showAll)}>
-              {showAll ? "Näytä vain 3 parasta" : `Näytä kaikki ${ranking.candidates.length}`}
+            <button type="button" className="link more" onClick={() => setShowAll(!showAll)}>
+              {showAll ? t.showTop : t.showAll(ranking.candidates.length)}
             </button>
           )}
         </section>
       )}
 
       {ranking && ranking.candidates.length === 0 && (
-        <section>
-          <p className="note bad"><b>{fmtDate(visit.date)}: ei sopivaa tuuraajaa</b> Ehdotetaan uutta aikaa arkipäivälle klo 8–18. Pyhäpäivät ohitetaan, ja vakiosiivooja on etusijalla.</p>
-          <h3>Vapaat ajat</h3>
-          {slots.length === 0 && <p className="muted">Seuraavilta 15 arkipäivältä ei löytynyt vapaata aikaa. Ota yhteys asiakkaaseen.</p>}
+        <section className="p-sec">
+          <div className="callout bad">
+            <Icon name="alert" size={16} />
+            <p><b>{t.noSub(t.date(visit.date))}</b><br />{t.noSubBody}</p>
+          </div>
+          <h3>{t.freeTimes}</h3>
+          {slots.length === 0 && <p className="muted">{t.noSlots}</p>}
           <ul className="slots">
-            {slots.map((s) => (
-              <li key={s.date + s.cleanerId} className="slot">
-                <div>
-                  <b>{fmtDate(s.date)} klo {fmtTime(s.start)}</b>
-                  <span className="muted"> · {s.cleanerName}{s.isRegular ? " (vakiosiivooja)" : s.knows ? ` (tuntee kodin)` : ""}</span>
+            {slots.map((s, i) => (
+              <li key={s.date + s.cleanerId} className={`slot${i === 0 ? " top" : ""}`}>
+                <div className="slot-when">
+                  <b>{t.date(s.date)} {t.at} {t.time(s.start)}</b>
+                  <span className="muted">{s.cleanerName}{s.isRegular ? ` · ${t.isRegular}` : s.knows ? ` · ${t.knowsHome}` : ""}</span>
                 </div>
-                <button type="button" className="btn" onClick={() => dispatch({ type: "reschedule", visitId: visit.id, date: s.date, start: s.start, cleanerId: s.cleanerId })}>
-                  Ehdota tätä aikaa
+                <button type="button" className={`btn ${i === 0 ? "primary" : "secondary"}`}
+                  onClick={() => dispatch({ type: "reschedule", visitId: visit.id, date: s.date, start: s.start, cleanerId: s.cleanerId })}>
+                  {t.propose}
                 </button>
               </li>
             ))}
@@ -105,22 +153,27 @@ export function VisitPanel({ world, visit, dispatch, onOpenCleaner }: Props) {
       )}
 
       {ranking && ranking.rejected.length > 0 && (
-        <details className="rejected">
-          <summary>Miksi muut eivät sovi ({ranking.rejected.length})</summary>
-          <ul>{ranking.rejected.map((r) => <li key={r.cleaner.id}><b>{r.cleaner.name}</b>: {r.reason}</li>)}</ul>
+        <details className="disclosure">
+          <summary>{t.whyNot} <span className="count n">{ranking.rejected.length}</span></summary>
+          <ul className="rejected">
+            {ranking.rejected.map((r) => (
+              <li key={r.cleaner.id}><Avatar id={r.cleaner.id} name={r.cleaner.name} size={22} muted /><span><b>{r.cleaner.name}</b><span className="muted">{t.reject(r.reason)}</span></span></li>
+            ))}
+          </ul>
         </details>
       )}
 
       {isOpen && (
         <form className="override" onSubmit={(e) => { e.preventDefault(); if (override) dispatch({ type: "assign", visitId: visit.id, cleanerId: override }); }}>
-          <label htmlFor="ov">Valitse joku muu käsin</label>
+          <label htmlFor="ov">{t.override}</label>
           <div className="row">
             <select id="ov" value={override} onChange={(e) => setOverride(e.target.value)}>
-              <option value="">Valitse siivooja</option>
+              <option value="">{t.pickCleaner}</option>
               {world.cleaners.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>
-            <button type="submit" className="btn" disabled={!override}>Tarkista ja valitse</button>
+            <button type="submit" className="btn secondary" disabled={!override}>{t.checkPick}</button>
           </div>
+          <p className="hint">{t.rulesHint}</p>
         </form>
       )}
     </div>

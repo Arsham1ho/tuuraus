@@ -48,3 +48,17 @@ test("state survives a refresh and reset restores the sample data", async ({ pag
   await page.getByRole("button", { name: "Palauta esimerkkidata" }).click();
   await expect(page.getByText("Kaikilla käynneillä on siivooja")).toBeVisible();
 });
+
+test("English switch translates the UI, reasons and messages", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page.getByText("Every visit has a cleaner")).toBeVisible();
+  await page.getByRole("button", { name: /Mikko Korhonen/ }).click();
+  await page.getByRole("button", { name: "Sick Mon 7 Dec", exact: true }).click();
+  await page.getByRole("button", { name: /^Koivisto/ }).click();
+  await expect(page.locator(".cand").first()).toContainText("Knows the home (3 visits)");
+  await page.getByRole("button", { name: "Choose as substitute" }).first().click();
+  await expect(page.locator(".msgs li").first()).toContainText("Your home will be cleaned by Satu");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "EN", exact: true })).toHaveAttribute("aria-pressed", "true");
+});

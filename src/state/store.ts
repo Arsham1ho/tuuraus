@@ -1,23 +1,23 @@
 import { useEffect, useReducer } from "react";
 import { buildWorld, DEMO_TODAY } from "../data/seed";
-import { rescheduleMessage, substituteMessage } from "../domain/messages";
 import { RULES } from "../domain/rules";
 import { evaluate } from "../domain/substitutes";
-import { fmtDate, fmtTime, inRange } from "../domain/time";
+import { inRange } from "../domain/time";
 import type { Visit, World } from "../domain/types";
+import type { ErrorEvent, LogEvent, MessageData } from "../i18n";
 
+/** Messages and log entries keep data, not text, so they can be shown in any language. */
 export interface Message {
   id: string;
   visitId: string;
-  customerName: string;
-  text: string;
+  data: MessageData;
   sent: boolean;
 }
 
 export interface LogEntry {
   id: number;
   at: string; // clock time of the action
-  text: string;
+  ev: LogEvent;
 }
 
 export interface State {
@@ -25,7 +25,7 @@ export interface State {
   date: string;
   messages: Message[];
   log: LogEntry[];
-  error: string | null;
+  error: ErrorEvent | null;
 }
 
 export type Action =
@@ -38,7 +38,7 @@ export type Action =
   | { type: "clearError" }
   | { type: "reset" };
 
-const KEY = "tuuraus-demo-v1";
+const KEY = "tuuraus-demo-v2";
 
 export function initialState(): State {
   return { world: buildWorld(), date: DEMO_TODAY, messages: [], log: [], error: null };
@@ -48,9 +48,9 @@ const now = () => new Date().toLocaleTimeString("fi-FI", { hour: "2-digit", minu
 const nameOf = (w: World, id: string | null) => w.cleaners.find((c) => c.id === id)?.name ?? "?";
 const customerOf = (w: World, v: Visit) => w.customers.find((c) => c.id === v.customerId)!;
 
-function addLog(s: State, text: string): LogEntry[] {
+function addLog(s: State, ev: LogEvent): LogEntry[] {
   const id = (s.log[0]?.id ?? 0) + 1;
-  return [{ id, at: now(), text }, ...s.log];
+  return [{ id, at: now(), ev }, ...s.log];
 }
 
 function replaceVisit(w: World, v: Visit): World {
@@ -70,10 +70,9 @@ export function reducer(s: State, a: Action): State {
         }
         return v;
       });
-      const span = a.from === a.to ? fmtDate(a.from) : `${fmtDate(a.from)}–${fmtDate(a.to)}`;
       return {
         ...s, world: { ...w, absences, visits }, error: null,
-        log: addLog(s, `${nameOf(w, a.cleanerId)} merkitty sairaaksi ${span}. ${opened} käyntiä avattiin tuurattavaksi.`),
+        log: addLog(s, { k: "sick", cleaner: nameOf(w, a.cleanerId), from: a.from, to: a.to, opened }),
       };
     }
 
@@ -91,7 +90,7 @@ export function reducer(s: State, a: Action): State {
       });
       return {
         ...s, world: { ...w, absences, visits }, error: null,
-        log: addLog(s, `${nameOf(w, a.cleanerId)}: sairausmerkintä peruttu. ${back} avointa käyntiä palasi hänelle; jo tuuratut käynnit pysyvät ennallaan.`),
+        log: addLog(s, { k: "undo", cleaner: nameOf(w, a.cleanerId), back }),
       };
     }
 
@@ -101,17 +100,19 @@ export function reducer(s: State, a: Action): State {
       if (!v || !c) return s;
       // Check the rules again at the moment of saving, so an override can never break them.
       const e = evaluate(w, { ...v, cleanerId: null }, c);
-      if (!e.ok) return { ...s, error: `${c.name} ei voi ottaa käyntiä: ${e.reason}.` };
+      if (!e.ok) return { ...s, error: { k: "cannot", cleaner: c.name, reason: e.reason } };
       const nv: Visit = {
         ...v, cleanerId: c.id, start: e.start, status: "tuurattu",
         needsCustomerConfirm: Math.abs(e.start - v.originalStart) > RULES.slideMin,
       };
       const cust = customerOf(w, v);
-      const msg: Message = { id: `msg-${v.id}-${s.messages.length}`, visitId: v.id, customerName: cust.name, text: substituteMessage(cust, nv, c.name, e.knows), sent: false };
-      const flag = nv.needsCustomerConfirm ? " Aika muuttui yli 30 min: vahvistetaan asiakkaalta." : "";
+      const msg: Message = {
+        id: `msg-${v.id}-${s.messages.length}`, visitId: v.id, sent: false,
+        data: { kind: "sub", customer: cust.name, cleaner: c.name, knows: e.knows, isRegular: false, date: nv.date, start: nv.start, originalDate: v.originalDate, originalStart: v.originalStart, needsConfirm: nv.needsCustomerConfirm },
+      };
       return {
         ...s, world: replaceVisit(w, nv), messages: [msg, ...s.messages], error: null,
-        log: addLog(s, `${cust.name} ${fmtDate(v.date)}: tuuraajaksi ${c.name}, klo ${fmtTime(nv.start)}.${flag}`),
+        log: addLog(s, { k: "assign", customer: cust.name, date: v.date, cleaner: c.name, start: nv.start, confirm: nv.needsCustomerConfirm }),
       };
     }
 
@@ -120,14 +121,17 @@ export function reducer(s: State, a: Action): State {
       const c = w.cleaners.find((x) => x.id === a.cleanerId);
       if (!v || !c) return s;
       const e = evaluate(w, { ...v, cleanerId: null, start: a.start }, c, a.date);
-      if (!e.ok) return { ...s, error: `Aika ei ole enää vapaana: ${e.reason}.` };
+      if (!e.ok) return { ...s, error: { k: "taken", reason: e.reason } };
       const nv: Visit = { ...v, date: a.date, start: e.start, cleanerId: c.id, status: "siirretty", needsCustomerConfirm: true };
       const cust = customerOf(w, v);
       const isRegular = cust.regularCleanerId === c.id;
-      const msg: Message = { id: `msg-${v.id}-${s.messages.length}`, visitId: v.id, customerName: cust.name, text: rescheduleMessage(cust, nv, c.name, isRegular), sent: false };
+      const msg: Message = {
+        id: `msg-${v.id}-${s.messages.length}`, visitId: v.id, sent: false,
+        data: { kind: "resched", customer: cust.name, cleaner: c.name, knows: e.knows, isRegular, date: nv.date, start: nv.start, originalDate: v.originalDate, originalStart: v.originalStart, needsConfirm: true },
+      };
       return {
         ...s, world: replaceVisit(w, nv), messages: [msg, ...s.messages], error: null,
-        log: addLog(s, `${cust.name}: käynti siirretty ${fmtDate(v.originalDate)} → ${fmtDate(a.date)} klo ${fmtTime(nv.start)}, ${c.name}. Odottaa asiakkaan vahvistusta.`),
+        log: addLog(s, { k: "resched", customer: cust.name, from: v.originalDate, to: a.date, start: nv.start, cleaner: c.name }),
       };
     }
 
@@ -136,7 +140,7 @@ export function reducer(s: State, a: Action): State {
       if (!m) return s;
       return {
         ...s, messages: s.messages.map((x) => (x.id === a.id ? { ...x, sent: true } : x)),
-        log: addLog(s, `Viesti asiakkaalle ${m.customerName} merkitty lähetetyksi.`),
+        log: addLog(s, { k: "sent", customer: m.data.customer }),
       };
     }
 

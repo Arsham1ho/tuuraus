@@ -6,11 +6,13 @@ export function toMin(hhmm: string): number {
   return h * 60 + m;
 }
 
-/** 570 -> "9.30" (Finnish style) */
-export function fmtTime(min: number): string {
+export type Lang = "fi" | "en";
+
+/** 570 -> "9.30" in Finnish, "9:30" in English */
+export function fmtTime(min: number, lang: Lang = "fi"): string {
   const h = Math.floor(min / 60);
   const m = min % 60;
-  return `${h}.${String(m).padStart(2, "0")}`;
+  return `${h}${lang === "fi" ? "." : ":"}${String(m).padStart(2, "0")}`;
 }
 
 function parse(iso: string): Date {
@@ -63,15 +65,18 @@ export function inRange(iso: string, from: string, to: string): boolean {
   return iso >= from && iso <= to;
 }
 
-const WD = ["", "ma", "ti", "ke", "to", "pe", "la", "su"];
+const WD = { fi: ["", "ma", "ti", "ke", "to", "pe", "la", "su"], en: ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] };
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** "2026-12-07" -> "ma 7.12." */
-export function fmtDate(iso: string): string {
+/** "2026-12-07" -> "ma 7.12." in Finnish, "Mon 7 Dec" in English */
+export function fmtDate(iso: string, lang: Lang = "fi"): string {
   const d = parse(iso);
-  return `${WD[weekday(iso)]} ${d.getUTCDate()}.${d.getUTCMonth() + 1}.`;
+  const wd = WD[lang][weekday(iso)];
+  return lang === "fi" ? `${wd} ${d.getUTCDate()}.${d.getUTCMonth() + 1}.` : `${wd} ${d.getUTCDate()} ${MON[d.getUTCMonth()]}`;
 }
 
-/** 7.5 -> "7,5" */
-export function fmtHours(h: number): string {
-  return (Math.round(h * 10) / 10).toString().replace(".", ",");
+/** 7.5 -> "7,5" in Finnish, "7.5" in English */
+export function fmtHours(h: number, lang: Lang = "fi"): string {
+  const s = (Math.round(h * 10) / 10).toString();
+  return lang === "fi" ? s.replace(".", ",") : s;
 }

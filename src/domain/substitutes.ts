@@ -1,7 +1,26 @@
 import { roadKm, travelMin } from "./distance";
 import { RULES, WEIGHTS } from "./rules";
-import { addDays, fmtHours, fmtTime, inRange, weekStart } from "./time";
-import type { Cleaner, Customer, Point, Visit, Weights, World } from "./types";
+import { addDays, inRange, weekStart } from "./time";
+import type { Cleaner, Customer, Pet, Point, ServiceType, Visit, Weights, World } from "./types";
+
+/** Why a cleaner fits. Codes, not text, so the UI can show them in any language. */
+export type Reason =
+  | { code: "knows"; n: number }
+  | { code: "newHome" }
+  | { code: "drive"; km: number }
+  | { code: "startSame"; time: number }
+  | { code: "startSlide"; time: number; shift: number }
+  | { code: "startConfirm"; time: number; shift: number }
+  | { code: "hours"; h: number; max: number }
+  | { code: "key" };
+
+/** Why a cleaner is ruled out. */
+export type RejectReason =
+  | { code: "absent" }
+  | { code: "skill"; service: ServiceType }
+  | { code: "allergy"; pet: Pet }
+  | { code: "hoursFull"; h: number; max: number }
+  | { code: "noTime" };
 
 export interface Candidate {
   ok: true;
@@ -12,23 +31,17 @@ export interface Candidate {
   knows: number; // earlier visits in this home
   weekHours: number; // already planned this week
   score: number;
-  reasons: string[];
+  reasons: Reason[];
   needsCustomerConfirm: boolean;
 }
 
 export interface Rejection {
   ok: false;
   cleaner: Cleaner;
-  reason: string;
+  reason: RejectReason;
 }
 
 export type Evaluation = Candidate | Rejection;
-
-const SERVICE_SKILL: Record<string, string> = {
-  ikkunanpesu: "Ei ikkunanpesukoulutusta",
-  muuttosiivous: "Ei muuttosiivouskoulutusta",
-  kotisiivous: "Ei kotisiivouskoulutusta",
-};
 
 export function customerOf(world: World, visit: Visit): Customer {
   const c = world.customers.find((x) => x.id === visit.customerId);
@@ -96,20 +109,20 @@ export function findSlot(world: World, cleaner: Cleaner, visit: Visit, date: str
 
 export function evaluate(world: World, visit: Visit, cleaner: Cleaner, date = visit.date, w: Weights = WEIGHTS): Evaluation {
   const customer = customerOf(world, visit);
-  const reject = (reason: string): Rejection => ({ ok: false, cleaner, reason });
+  const reject = (reason: RejectReason): Rejection => ({ ok: false, cleaner, reason });
 
-  if (isAbsent(world, cleaner.id, date)) return reject("Poissa (sairas tai lomalla)");
-  if (!cleaner.skills.includes(visit.service)) return reject(SERVICE_SKILL[visit.service]);
+  if (isAbsent(world, cleaner.id, date)) return reject({ code: "absent" });
+  if (!cleaner.skills.includes(visit.service)) return reject({ code: "skill", service: visit.service });
   const allergy = cleaner.allergies.find((a) => customer.pets.includes(a));
-  if (allergy) return reject(`Allergia: ${allergy}`);
+  if (allergy) return reject({ code: "allergy", pet: allergy });
 
   const hours = weekHours(world, cleaner.id, date, visit.id);
   if (hours + visit.durationMin / 60 > cleaner.maxWeeklyHours) {
-    return reject(`Viikkotunnit täynnä (${fmtHours(hours)}/${fmtHours(cleaner.maxWeeklyHours)} h)`);
+    return reject({ code: "hoursFull", h: hours, max: cleaner.maxWeeklyHours });
   }
 
   const slot = findSlot(world, cleaner, visit, date, customer);
-  if (!slot) return reject("Ei vapaata aikaa ajomatkoineen");
+  if (!slot) return reject({ code: "noTime" });
 
   const shift = slot.start - visit.start;
   const km = roadKm(slot.from, customer.location);
@@ -117,32 +130,32 @@ export function evaluate(world: World, visit: Visit, cleaner: Cleaner, date = vi
   const needsCustomerConfirm = Math.abs(shift) > RULES.slideMin;
 
   let score = 0;
-  const reasons: string[] = [];
+  const reasons: Reason[] = [];
 
   if (knows > 0) {
     score += Math.min(w.knowsHomeMax, w.knowsHomeBase + w.knowsHomePerVisit * knows);
-    reasons.push(`Tuntee kodin (${knows} ${knows === 1 ? "käynti" : "käyntiä"})`);
+    reasons.push({ code: "knows", n: knows });
   } else {
-    reasons.push("Ei aiempia käyntejä tässä kodissa");
+    reasons.push({ code: "newHome" });
   }
 
   score += Math.max(0, w.shortDriveMax * (1 - km / w.shortDriveZeroKm));
-  reasons.push(`Ajomatka ${fmtHours(km)} km`);
+  reasons.push({ code: "drive", km });
 
   if (shift === 0) {
     score += w.startUnchanged;
-    reasons.push(`Aloitus sovitusti klo ${fmtTime(slot.start)}`);
+    reasons.push({ code: "startSame", time: slot.start });
   } else if (!needsCustomerConfirm) {
     score += w.startWithinSlide;
-    reasons.push(`Aloitus klo ${fmtTime(slot.start)} (${shift > 0 ? "+" : ""}${shift} min, liukuman sisällä)`);
+    reasons.push({ code: "startSlide", time: slot.start, shift });
   } else {
-    reasons.push(`Aloitus klo ${fmtTime(slot.start)} (${shift > 0 ? "+" : ""}${shift} min): vahvista asiakkaalta`);
+    reasons.push({ code: "startConfirm", time: slot.start, shift });
   }
 
   score += w.hoursBalanceMax * Math.max(0, 1 - hours / cleaner.maxWeeklyHours);
-  reasons.push(`Viikkotunnit ${fmtHours(hours)}/${fmtHours(cleaner.maxWeeklyHours)} h`);
+  reasons.push({ code: "hours", h: hours, max: cleaner.maxWeeklyHours });
 
-  if (customer.access === "avain toimistolla") reasons.push("Avain noudettava toimistolta");
+  if (customer.access === "avain toimistolla") reasons.push({ code: "key" });
 
   return {
     ok: true, cleaner, start: slot.start, shift, km, knows, weekHours: hours,

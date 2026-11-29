@@ -1,17 +1,40 @@
 import { useEffect, useRef, useState } from "react";
 import { DEMO_TODAY } from "./data/seed";
-import { fmtDate, fmtTime, nextWorkingDay, prevWorkingDay } from "./domain/time";
+import { isAbsent } from "./domain/substitutes";
+import { nextWorkingDay, prevWorkingDay } from "./domain/time";
+import { I18nProvider, useT, type Lang } from "./i18n";
 import { useStore } from "./state/store";
 import { CleanerPanel } from "./ui/CleanerPanel";
+import { Avatar, Icon } from "./ui/Icon";
 import { Timeline, type Selection } from "./ui/Timeline";
 import { VisitPanel } from "./ui/VisitPanel";
 
+const LANG_KEY = "tuuraus-lang";
+
 export default function App() {
+  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem(LANG_KEY) === "en" ? "en" : "fi"));
+  useEffect(() => {
+    localStorage.setItem(LANG_KEY, lang);
+    document.documentElement.lang = lang;
+  }, [lang]);
+  return (
+    <I18nProvider lang={lang}>
+      <Planner lang={lang} setLang={setLang} />
+    </I18nProvider>
+  );
+}
+
+function Planner({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
+  const t = useT();
   const [state, dispatch] = useStore();
   const [selection, setSelection] = useState<Selection>(null);
   const [tab, setTab] = useState<"msg" | "log">("msg");
+  const [guideOpen, setGuideOpen] = useState(true);
+  const [toast, setToast] = useState<"log" | "copied" | null>(null);
   const { world, date } = state;
   const sideRef = useRef<HTMLElement>(null);
+  const activityRef = useRef<HTMLElement>(null);
+  const lastLog = useRef(state.log[0]?.id ?? 0);
 
   // On narrow screens the panel is below the timeline: bring it into view when something is picked.
   useEffect(() => {
@@ -20,10 +43,26 @@ export default function App() {
     }
   }, [selection]);
 
+  // Short confirmation after every action that writes to the log.
+  useEffect(() => {
+    const top = state.log[0];
+    if (!top) { lastLog.current = 0; return; }
+    if (top.id !== lastLog.current) {
+      lastLog.current = top.id;
+      setToast("log");
+    }
+  }, [state.log]);
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(id);
+  }, [toast, state.log]);
+
   const openAll = world.visits.filter((v) => v.status === "avoin").sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
   const openToday = openAll.filter((v) => v.date === date);
   const unsent = state.messages.filter((m) => !m.sent).length;
   const confirmPending = world.visits.filter((v) => v.needsCustomerConfirm).length;
+  const working = world.cleaners.filter((c) => !isAbsent(world, c.id, date)).length;
 
   const visit = selection?.kind === "visit" ? world.visits.find((v) => v.id === selection.id) : undefined;
   const cleaner = selection?.kind === "cleaner" ? world.cleaners.find((c) => c.id === selection.id) : undefined;
@@ -34,81 +73,138 @@ export default function App() {
     if (v && v.date !== date) dispatch({ type: "setDate", date: v.date });
     setSelection({ kind: "visit", id });
   };
+  const showMessages = () => { setTab("msg"); activityRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  const visitByCustomer = (cid: string) => world.visits.find((v) => v.customerId === cid && v.originalDate === DEMO_TODAY);
+
+  // Demo guide: each step ticks itself off from the real state.
+  const v1 = visitByCustomer("m1"), v2 = visitByCustomer("m2"), v3 = visitByCustomer("m3");
+  const steps = [
+    { done: world.absences.some((a) => a.cleanerId === "c1" && a.from === DEMO_TODAY), go: () => { go(DEMO_TODAY); setSelection({ kind: "cleaner", id: "c1" }); } },
+    { done: v1?.status === "tuurattu", go: () => v1 && openVisit(v1.id) },
+    { done: v2?.status === "tuurattu", go: () => v2 && openVisit(v2.id) },
+    { done: v3?.status === "siirretty", go: () => v3 && openVisit(v3.id) },
+    { done: state.messages.some((m) => m.sent), go: showMessages },
+  ];
+  const doneCount = steps.filter((s) => s.done).length;
+  const nextStep = steps.findIndex((s) => !s.done);
+  const toastText = toast === "copied" ? t.copied : toast === "log" && state.log[0] ? t.log(state.log[0].ev) : "";
 
   return (
     <div className="app">
       <header className="top">
         <div className="brand">
-          <h1>Tuuraus</h1>
-          <p>Tuuraajan haku, kun siivooja sairastuu · demo</p>
+          <span className="logo" aria-hidden="true"><Icon name="calendar" size={18} /></span>
+          <div>
+            <h1>Tuuraus</h1>
+            <p>{t.subtitle}</p>
+          </div>
+          <span className="demo-tag">{t.demo}</span>
         </div>
         <div className="top-actions">
-          <button type="button" className="btn ghost" onClick={() => { if (confirm("Palautetaanko esimerkkidata? Tehdyt muutokset poistuvat.")) { dispatch({ type: "reset" }); setSelection(null); } }}>
-            Palauta esimerkkidata
+          <div className="lang" role="group" aria-label="Kieli / Language">
+            <button type="button" aria-pressed={lang === "fi"} onClick={() => setLang("fi")} lang="fi">FI</button>
+            <button type="button" aria-pressed={lang === "en"} onClick={() => setLang("en")} lang="en">EN</button>
+          </div>
+          <button type="button" className="btn ghost" onClick={() => { if (confirm(t.resetConfirm)) { dispatch({ type: "reset" }); setSelection(null); } }}>
+            <Icon name="reset" size={16} />{t.reset}
           </button>
         </div>
       </header>
 
-      <details className="howto" open={state.log.length === 0}>
-        <summary>Näin kokeilet (2 min)</summary>
-        <ol>
-          <li>Klikkaa siivoojaa <b>Mikko Korhonen</b> ja valitse <b>Sairas ma 7.12.</b> Hänen kolme käyntiään muuttuvat avoimiksi.</li>
-          <li>Avaa <b>Koivisto</b>: paras tuuraaja tuntee kodin ja asuu lähellä. Valitse hänet.</li>
-          <li>Avaa <b>Rantanen</b>: ainoa vapaa tuuraaja ehtii vasta 45 min myöhässä, joten käynti merkitään asiakkaan vahvistettavaksi.</li>
-          <li>Avaa <b>Lindholm</b> (ikkunanpesu, koira): sopivaa tuuraajaa ei ole, joten järjestelmä ehdottaa uutta aikaa.</li>
-          <li>Katso alta <b>asiakasviestit</b> ja <b>tapahtumaloki</b>. Kokeile myös valita joku käsin: säännöt tarkistetaan aina.</li>
-        </ol>
-      </details>
+      <section className={`guide${guideOpen ? "" : " closed"}`} aria-label={t.guideTitle}>
+        <div className="guide-head">
+          <div>
+            <h2>{t.guideTitle}</h2>
+            <p>{doneCount === steps.length ? t.guideDone : t.guideProgress(doneCount, steps.length)}</p>
+          </div>
+          <div className="guide-progress" aria-hidden="true"><span style={{ width: `${(doneCount / steps.length) * 100}%` }} /></div>
+          <button type="button" className="btn ghost icon-btn" onClick={() => setGuideOpen(!guideOpen)} aria-expanded={guideOpen} aria-label={guideOpen ? t.guideHide : t.guideShow}>
+            <Icon name={guideOpen ? "x" : "list"} size={16} />
+          </button>
+        </div>
+        {guideOpen && (
+          <ol className="steps">
+            {steps.map((s, i) => {
+              const [pre, bold, post] = t.steps[i];
+              return (
+                <li key={i} className={s.done ? "done" : i === nextStep ? "next" : ""}>
+                  <span className="step-dot">{s.done ? <Icon name="check" size={13} /> : i + 1}</span>
+                  <span className="step-text">{pre}{bold && <b>{bold}</b>}{post}</span>
+                  {!s.done && i === nextStep && <button type="button" className="link" onClick={s.go}>{t.show}</button>}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </section>
 
       <div className="daybar">
         <div className="daynav">
-          <button type="button" className="btn ghost" onClick={() => go(prevWorkingDay(date))} disabled={date <= DEMO_TODAY} aria-label="Edellinen arkipäivä">‹</button>
-          <h2 className="day">{fmtDate(date)} 2026{date === DEMO_TODAY && <span className="today">demopäivä</span>}</h2>
-          <button type="button" className="btn ghost" onClick={() => go(nextWorkingDay(date))} aria-label="Seuraava arkipäivä">›</button>
+          <button type="button" className="btn ghost icon-btn" onClick={() => go(prevWorkingDay(date))} disabled={date <= DEMO_TODAY} aria-label={t.prevDay}><Icon name="left" size={18} /></button>
+          <h2 className="day">{t.date(date)} 2026</h2>
+          <button type="button" className="btn ghost icon-btn" onClick={() => go(nextWorkingDay(date))} aria-label={t.nextDay}><Icon name="right" size={18} /></button>
+          {date !== DEMO_TODAY && <button type="button" className="link" onClick={() => go(DEMO_TODAY)}>{t.toDemoDay}</button>}
         </div>
-        <div className="status" role="status">
+        <div className="summary" role="status">
           {openToday.length > 0
-            ? <span className="pill bad">{openToday.length} {openToday.length === 1 ? "käynti" : "käyntiä"} ilman siivoojaa</span>
-            : <span className="pill ok">Kaikilla käynneillä on siivooja</span>}
-          {confirmPending > 0 && <span className="pill warn">{confirmPending} odottaa asiakkaan vahvistusta</span>}
+            ? <span className="pill bad"><Icon name="alert" size={14} />{t.openCount(openToday.length)}</span>
+            : <span className="pill ok"><Icon name="check" size={14} />{t.allCovered}</span>}
+          {confirmPending > 0 && <span className="pill warn"><Icon name="clock" size={14} />{t.confirmPending(confirmPending)}</span>}
+          <span className="pill quiet"><Icon name="user" size={14} />{t.working(working, world.cleaners.length)}</span>
         </div>
       </div>
 
       {state.error && (
-        <div className="error" role="alert">
-          <span>{state.error}</span>
-          <button type="button" className="link" onClick={() => dispatch({ type: "clearError" })}>Sulje</button>
+        <div className="alert" role="alert">
+          <Icon name="alert" size={18} />
+          <span>{t.error(state.error)}</span>
+          <button type="button" className="btn ghost icon-btn" aria-label={t.dismiss} onClick={() => dispatch({ type: "clearError" })}><Icon name="x" size={16} /></button>
         </div>
       )}
 
       <main className="grid">
-        <section className="card tl-card">
+        <section className="surface tl-card">
           <Timeline world={world} date={date} selection={selection} onSelect={setSelection} />
           <p className="legend">
-            <span className="lg s-kotisiivous" />Kotisiivous <span className="lg s-ikkunanpesu" />Ikkunanpesu <span className="lg s-muuttosiivous" />Muuttosiivous
-            <span className="lg st-avoin" />Ei siivoojaa
+            <span><i className="sw s-kotisiivous" />{t.service("kotisiivous")}</span>
+            <span><i className="sw s-ikkunanpesu" />{t.service("ikkunanpesu")}</span>
+            <span><i className="sw s-muuttosiivous" />{t.service("muuttosiivous")}</span>
+            <span><i className="sw open" />{t.noCleaner}</span>
           </p>
         </section>
 
-        <aside className="card side" ref={sideRef}>
+        <aside className="surface side" ref={sideRef} aria-label={t.details}>
+          {selection && (
+            <button type="button" className="link back" onClick={() => setSelection(null)}><Icon name="left" size={14} />{t.queue}</button>
+          )}
           {visit ? (
-            <VisitPanel key={visit.id + visit.status} world={world} visit={visit} dispatch={dispatch} onOpenCleaner={(id) => setSelection({ kind: "cleaner", id })} />
+            <VisitPanel key={visit.id + visit.status} world={world} visit={visit} dispatch={dispatch}
+              onOpenCleaner={(id) => setSelection({ kind: "cleaner", id })} onShowMessages={showMessages} />
           ) : cleaner ? (
-            <CleanerPanel world={world} cleaner={cleaner} date={date} dispatch={dispatch} onOpenVisit={openVisit} />
+            <CleanerPanel key={cleaner.id} world={world} cleaner={cleaner} date={date} dispatch={dispatch} onOpenVisit={openVisit} />
           ) : (
             <div className="panel">
-              <p className="eyebrow">Työjono</p>
-              <h2>Avoimet käynnit</h2>
+              <header className="p-head">
+                <h2>{t.queue}</h2>
+                <p className="p-sub">{openAll.length ? t.queueSub(openAll.length) : t.queueNone}</p>
+              </header>
               {openAll.length === 0 ? (
-                <p className="muted">Ei avoimia käyntejä. Klikkaa siivoojan nimeä ilmoittaaksesi sairastumisen, tai klikkaa käyntiä nähdäksesi sen tiedot.</p>
+                <div className="empty">
+                  <span className="empty-icon"><Icon name="check" size={20} /></span>
+                  <p>{t.allDone}</p>
+                  <p className="muted">{t.emptyHelp}</p>
+                </div>
               ) : (
-                <ul className="list">
+                <ul className="vlist">
                   {openAll.map((v) => {
                     const c = world.customers.find((x) => x.id === v.customerId)!;
+                    const reg = world.cleaners.find((x) => x.id === c.regularCleanerId)!;
                     return (
                       <li key={v.id}>
-                        <button type="button" className="link" onClick={() => openVisit(v.id)}>
-                          {fmtDate(v.date)} {fmtTime(v.start)} {c.name}, {c.district}
+                        <button type="button" className="vrow" onClick={() => openVisit(v.id)}>
+                          <span className="vtime">{t.time(v.start)}<small>{t.date(v.date).split(" ")[0]}</small></span>
+                          <span className="vbody"><b>{c.name}</b><span className="muted">{c.district} · {t.regularOf(reg.name)}</span></span>
+                          <Icon name="right" size={16} className="chev" />
                         </button>
                       </li>
                     );
@@ -117,44 +213,51 @@ export default function App() {
               )}
             </div>
           )}
-          {selection && <button type="button" className="link back" onClick={() => setSelection(null)}>← Työjonoon</button>}
         </aside>
       </main>
 
-      <section className="card bottom">
-        <div className="tabs" role="tablist">
+      <section className="surface activity" ref={activityRef}>
+        <div className="tabs" role="tablist" aria-label={t.tabsLabel}>
           <button type="button" role="tab" aria-selected={tab === "msg"} className={tab === "msg" ? "on" : ""} onClick={() => setTab("msg")}>
-            Asiakasviestit{unsent > 0 && <span className="count">{unsent}</span>}
+            <Icon name="message" size={16} />{t.messages}{unsent > 0 && <span className="count">{unsent}</span>}
           </button>
           <button type="button" role="tab" aria-selected={tab === "log"} className={tab === "log" ? "on" : ""} onClick={() => setTab("log")}>
-            Tapahtumaloki{state.log.length > 0 && <span className="count n">{state.log.length}</span>}
+            <Icon name="list" size={16} />{t.logTab}{state.log.length > 0 && <span className="count n">{state.log.length}</span>}
           </button>
         </div>
         {tab === "msg" ? (
-          state.messages.length === 0 ? <p className="muted">Viestiluonnokset ilmestyvät tähän, kun valitset tuuraajan tai uuden ajan.</p> : (
+          state.messages.length === 0 ? <p className="muted pad">{t.messagesEmpty}</p> : (
             <ul className="msgs">
-              {state.messages.map((m) => (
-                <li key={m.id} className={m.sent ? "sent" : ""}>
-                  <p className="to">Vastaanottaja: {m.customerName} · tekstiviesti{m.sent && " · merkitty lähetetyksi"}</p>
-                  <p className="text">{m.text}</p>
-                  {!m.sent && (
-                    <div className="actions">
-                      <button type="button" className="btn" onClick={() => navigator.clipboard?.writeText(m.text)}>Kopioi</button>
-                      <button type="button" className="btn primary" onClick={() => dispatch({ type: "messageSent", id: m.id })}>Merkitse lähetetyksi</button>
+              {state.messages.map((m) => {
+                const text = t.message(m.data);
+                return (
+                  <li key={m.id} className={m.sent ? "sent" : ""}>
+                    <div className="msg-head">
+                      <span className="msg-to"><Avatar id={m.visitId} name={m.data.customer} size={26} />{m.data.customer}<span className="muted">· {t.sms}</span></span>
+                      {m.sent ? <span className="badge t-good"><Icon name="check" size={12} />{t.sent}</span> : <span className="badge t-neutral">{t.draft}</span>}
                     </div>
-                  )}
-                </li>
-              ))}
+                    <p className="bubble">{text}</p>
+                    {!m.sent && (
+                      <div className="actions">
+                        <button type="button" className="btn ghost" onClick={() => { navigator.clipboard?.writeText(text); setToast("copied"); }}><Icon name="copy" size={15} />{t.copy}</button>
+                        <button type="button" className="btn secondary" onClick={() => dispatch({ type: "messageSent", id: m.id })}><Icon name="send" size={15} />{t.markSent}</button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )
-        ) : state.log.length === 0 ? <p className="muted">Jokainen muutos kirjataan tähän.</p> : (
-          <ol className="log">{state.log.map((l) => <li key={l.id}><time>{l.at}</time> {l.text}</li>)}</ol>
+        ) : state.log.length === 0 ? <p className="muted pad">{t.logEmpty}</p> : (
+          <ol className="log">{state.log.map((l) => <li key={l.id}><time>{l.at}</time><span>{t.log(l.ev)}</span></li>)}</ol>
         )}
       </section>
 
-      <footer>
-        Demo Kotovan ennakkotehtävää varten. Kaikki nimet ja tiedot ovat kuvitteellisia, eikä demo ole yhteydessä oikeisiin järjestelmiin. Viestejä ei lähetetä.
-      </footer>
+      <footer>{t.footer}</footer>
+
+      <div className={`toast${toast ? " show" : ""}`} role="status" aria-live="polite">
+        {toastText && <><Icon name="check" size={16} /><span>{toastText}</span></>}
+      </div>
     </div>
   );
 }

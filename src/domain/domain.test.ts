@@ -4,7 +4,7 @@ import { travelMin } from "./distance";
 import { nextFreeSlots } from "./reschedule";
 import { RULES } from "./rules";
 import { evaluate, rankSubstitutes, startOptions } from "./substitutes";
-import { fmtDate, fmtTime, isWorkingDay, nextWorkingDay, toMin, weekStart } from "./time";
+import { fmtDate, fmtHours, fmtTime, isWorkingDay, nextWorkingDay, toMin, weekStart } from "./time";
 import type { Cleaner, Visit, World } from "./types";
 
 const sick = (w: World, cleanerId: string, from = DEMO_TODAY, to = from) =>
@@ -30,6 +30,15 @@ describe("time", () => {
   });
 });
 
+describe("formats in both languages", () => {
+  it("writes dates, times and hours the Finnish and English way", () => {
+    expect(fmtDate("2026-12-07", "en")).toBe("Mon 7 Dec");
+    expect(fmtTime(570, "en")).toBe("9:30");
+    expect(fmtHours(24.5)).toBe("24,5");
+    expect(fmtHours(24.5, "en")).toBe("24.5");
+  });
+});
+
 describe("distance", () => {
   it("never estimates less than the minimum transfer time", () => {
     const p = { lat: 60.17, lng: 24.94 };
@@ -52,21 +61,21 @@ describe("hard rules", () => {
     sick(w, "c1");
     const r = rankSubstitutes(w, visitOf(w, "m1"));
     expect(r.candidates.map((c) => c.cleaner.id)).not.toContain("c1");
-    expect(r.rejected.find((x) => x.cleaner.id === "c1")?.reason).toMatch(/Poissa/);
+    expect(r.rejected.find((x) => x.cleaner.id === "c1")?.reason).toEqual({ code: "absent" });
   });
 
   it("never sends a cleaner allergic to cats into a home with a cat", () => {
     const w = buildWorld();
     const e = evaluate(w, visitOf(w, "m2"), cleaner(w, "c3"));
     expect(e.ok).toBe(false);
-    if (!e.ok) expect(e.reason).toBe("Allergia: kissa");
+    if (!e.ok) expect(e.reason).toEqual({ code: "allergy", pet: "kissa" });
   });
 
   it("gives window washing only to trained cleaners", () => {
     const w = buildWorld();
     const e = evaluate(w, visitOf(w, "m3"), cleaner(w, "c2"));
     expect(e.ok).toBe(false);
-    if (!e.ok) expect(e.reason).toMatch(/ikkunanpesu/);
+    if (!e.ok) expect(e.reason).toEqual({ code: "skill", service: "ikkunanpesu" });
   });
 
   it("counts driving time between visits", () => {
@@ -83,7 +92,7 @@ describe("hard rules", () => {
     w.cleaners = w.cleaners.map((x) => (x.id === "c2" ? c : x));
     const e = evaluate(w, visitOf(w, "m1"), c);
     expect(e.ok).toBe(false);
-    if (!e.ok) expect(e.reason).toMatch(/Viikkotunnit täynnä/);
+    if (!e.ok) expect(e.reason.code).toBe("hoursFull");
   });
 
   it("never double-books a cleaner", () => {
@@ -108,7 +117,7 @@ describe("ranking", () => {
     sick(w, "c1");
     const r = rankSubstitutes(w, visitOf(w, "m1"));
     expect(r.candidates[0].cleaner.id).toBe("c2");
-    expect(r.candidates[0].reasons[0]).toBe("Tuntee kodin (3 käyntiä)");
+    expect(r.candidates[0].reasons[0]).toEqual({ code: "knows", n: 3 });
   });
 
   it("ranks a cleaner who knows the home above an equal stranger", () => {

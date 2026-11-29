@@ -1,0 +1,359 @@
+import { createContext, useContext, type ReactNode } from "react";
+import type { Reason, RejectReason } from "./domain/substitutes";
+import { fmtDate, fmtHours, fmtTime, type Lang } from "./domain/time";
+import type { Access, Customer, Pet, ServiceType } from "./domain/types";
+
+export type { Lang };
+
+/* ---------- events stored in state, turned into text at render time ---------- */
+
+export type LogEvent =
+  | { k: "sick"; cleaner: string; from: string; to: string; opened: number }
+  | { k: "undo"; cleaner: string; back: number }
+  | { k: "assign"; customer: string; date: string; cleaner: string; start: number; confirm: boolean }
+  | { k: "resched"; customer: string; from: string; to: string; start: number; cleaner: string }
+  | { k: "sent"; customer: string };
+
+export type ErrorEvent =
+  | { k: "cannot"; cleaner: string; reason: RejectReason }
+  | { k: "taken"; reason: RejectReason };
+
+export interface MessageData {
+  kind: "sub" | "resched";
+  customer: string;
+  cleaner: string;
+  knows: number;
+  isRegular: boolean;
+  date: string;
+  start: number;
+  originalDate: string;
+  originalStart: number;
+  needsConfirm: boolean;
+}
+
+/* ---------- dictionaries ---------- */
+
+const SERVICE = {
+  fi: { kotisiivous: "Kotisiivous", ikkunanpesu: "Ikkunanpesu", muuttosiivous: "Muuttosiivous" },
+  en: { kotisiivous: "Home cleaning", ikkunanpesu: "Window washing", muuttosiivous: "Move-out cleaning" },
+} as const;
+const PET = { fi: { koira: "koira", kissa: "kissa" }, en: { koira: "dog", kissa: "cat" } } as const;
+const ACCESS = {
+  fi: { "asiakas avaa": "Asiakas avaa oven", "avain toimistolla": "Avain toimistolla", avainboksi: "Avainboksi" },
+  en: { "asiakas avaa": "Customer opens the door", "avain toimistolla": "Key at the office", avainboksi: "Key box" },
+} as const;
+const PKG = { fi: { Kevyt: "Kevyt", Perus: "Perus", Premium: "Premium" }, en: { Kevyt: "Light", Perus: "Basic", Premium: "Premium" } } as const;
+const SKILL_MISSING = {
+  fi: { kotisiivous: "Ei kotisiivouskoulutusta", ikkunanpesu: "Ei ikkunanpesukoulutusta", muuttosiivous: "Ei muuttosiivouskoulutusta" },
+  en: { kotisiivous: "Not trained for home cleaning", ikkunanpesu: "Not trained for window washing", muuttosiivous: "Not trained for move-out cleaning" },
+} as const;
+
+const first = (name: string) => name.split(" ")[0];
+const signed = (n: number) => `${n > 0 ? "+" : ""}${n}`;
+
+const fi = {
+  lang: "fi" as Lang,
+  subtitle: "Tuuraajan haku, kun siivooja sairastuu",
+  demo: "Demo",
+  reset: "Palauta esimerkkidata",
+  resetConfirm: "Palautetaanko esimerkkidata? Tekemäsi muutokset poistuvat.",
+  guideTitle: "Näin kokeilet",
+  guideProgress: (d: number, n: number) => `${d}/${n} vaihetta · noin 2 minuuttia`,
+  guideDone: "Valmista. Kaikki tapaukset on käyty läpi.",
+  guideHide: "Piilota opas",
+  guideShow: "Näytä opas",
+  steps: [
+    ["Merkitse ", "Mikko Korhonen", " sairaaksi"],
+    ["", "Koivisto", ": valitse paras tuuraaja"],
+    ["", "Rantanen", ": tuuraaja ehtii vasta 45 min myöhässä"],
+    ["", "Lindholm", ": ei tuuraajaa, ehdota uutta aikaa"],
+    ["Merkitse asiakasviesti lähetetyksi", "", ""],
+  ] as [string, string, string][],
+  show: "Näytä",
+  prevDay: "Edellinen arkipäivä",
+  nextDay: "Seuraava arkipäivä",
+  toDemoDay: "Demopäivään",
+  openCount: (n: number) => `${n} ${n === 1 ? "käynti" : "käyntiä"} ilman siivoojaa`,
+  allCovered: "Kaikilla käynneillä on siivooja",
+  confirmPending: (n: number) => `${n} odottaa asiakkaan vahvistusta`,
+  working: (a: number, b: number) => `${a}/${b} työssä`,
+  dismiss: "Sulje ilmoitus",
+  noCleaner: "Ei siivoojaa",
+  details: "Tiedot",
+  queue: "Työjono",
+  queueSub: (n: number) => `${n} ${n === 1 ? "käynti odottaa" : "käyntiä odottaa"} tuuraajaa`,
+  queueNone: "Ei avoimia käyntejä",
+  allDone: "Kaikki käynnit on hoidettu.",
+  emptyHelp: "Kun joku sairastuu, valitse hänet päivänäkymästä ja merkitse poissaolo. Hänen käyntinsä tulevat tähän.",
+  regularOf: (name: string) => `vakiosiivooja ${first(name)}`,
+  tabsLabel: "Viestit ja loki",
+  messages: "Asiakasviestit",
+  logTab: "Tapahtumaloki",
+  messagesEmpty: "Viestiluonnokset ilmestyvät tähän, kun valitset tuuraajan tai uuden ajan.",
+  sms: "tekstiviesti",
+  sent: "Lähetetty",
+  draft: "Luonnos",
+  copy: "Kopioi",
+  copied: "Viesti kopioitu leikepöydälle.",
+  markSent: "Merkitse lähetetyksi",
+  logEmpty: "Jokainen muutos kirjataan tähän kellonaikoineen.",
+  footer: "Kaikki nimet ja tiedot ovat kuvitteellisia. Demo ei ole yhteydessä oikeisiin järjestelmiin, eikä viestejä lähetetä.",
+  // timeline
+  dayVisits: "Päivän käynnit",
+  cleaner: "Siivooja",
+  open: "Avoimet",
+  openSub: (n: number) => `${n} ilman siivoojaa`,
+  sick: "Sairas",
+  confirmShort: "Vahvista asiakkaalta",
+  substitute: "Tuuraus",
+  moved: "Siirretty",
+  at: "klo",
+  // visit panel
+  status: { suunniteltu: "Suunniteltu", avoin: "Ei siivoojaa", tuurattu: "Tuurattu", siirretty: "Uusi aika ehdotettu" },
+  agreed: (d: string, t: string) => `Sovittu ${d} klo ${t}`,
+  regular: "Vakiosiivooja",
+  doneBy: "Tekijä nyt",
+  pkg: "Paketti",
+  pets: "Lemmikit",
+  noPets: "Ei lemmikkejä",
+  access: "Sisäänpääsy",
+  confirmNote: "Aika muuttui yli 30 minuuttia. Asiakas vahvistaa uuden ajan ja oven avauksen.",
+  showDraft: "Näytä viestiluonnos",
+  coveredNote: (name: string) => `${name} hoitaa käynnin.`,
+  plannedNote: (name: string) => `Jos ${first(name)} ei pääse, merkitse hänet sairaaksi. Käynti avautuu tuurattavaksi.`,
+  openPerson: (name: string) => `Avaa ${name}`,
+  suggested: "Ehdotetut tuuraajat",
+  best: "Paras vaihtoehto",
+  pts: "p",
+  scoreLabel: (n: number) => `Pisteet ${n}`,
+  choose: "Valitse tuuraajaksi",
+  showTop: "Näytä vain 3 parasta",
+  showAll: (n: number) => `Näytä kaikki ${n}`,
+  noSub: (d: string) => `${d}: ei sopivaa tuuraajaa`,
+  noSubBody: "Ehdota asiakkaalle uutta aikaa. Haku kattaa arkipäivät klo 8–18, ohittaa pyhäpäivät ja suosii vakiosiivoojaa.",
+  freeTimes: "Vapaat ajat",
+  noSlots: "Seuraavilta 15 arkipäivältä ei löytynyt vapaata aikaa. Ota yhteys asiakkaaseen.",
+  isRegular: "vakiosiivooja",
+  knowsHome: "tuntee kodin",
+  propose: "Ehdota tätä aikaa",
+  whyNot: "Miksi muut eivät sovi",
+  override: "Valitse joku muu käsin",
+  pickCleaner: "Valitse siivooja",
+  checkPick: "Tarkista ja valitse",
+  rulesHint: "Säännöt tarkistetaan aina ennen tallennusta.",
+  // cleaner panel
+  homeArea: (d: string) => `Kotialue ${d}`,
+  skills: "Osaaminen",
+  allergies: "Allergiat",
+  noAllergies: "Ei allergioita",
+  thisWeek: "Tällä viikolla",
+  reportAbsence: "Ilmoita poissaolo",
+  sickOn: (d: string) => `Sairas ${d}`,
+  sickTwo: (a: string, b: string) => `Sairas ${a} ja ${b}`,
+  sickHint: "Käynnit avautuvat tuurattaviksi, ja jokaiselle haetaan tuuraaja.",
+  sickNote: (name: string, d: string) => `${first(name)} on merkitty sairaaksi ${d}.`,
+  undo: "Peru sairausmerkintä",
+  undoHint: "Avoimet käynnit palaavat hänelle. Jo tuuratut käynnit pysyvät tuuraajalla.",
+  visitsOn: (d: string) => `Käynnit ${d}`,
+  noVisits: "Ei käyntejä tänä päivänä.",
+  coveredBy: (name: string) => `tuuraa ${first(name)}`,
+};
+
+type Dict = typeof fi;
+
+const en: Dict = {
+  lang: "en",
+  subtitle: "Find a substitute when a cleaner falls sick",
+  demo: "Demo",
+  reset: "Reset sample data",
+  resetConfirm: "Reset the sample data? Your changes will be lost.",
+  guideTitle: "How to try it",
+  guideProgress: (d, n) => `${d}/${n} steps · about 2 minutes`,
+  guideDone: "Done. You have seen every case.",
+  guideHide: "Hide guide",
+  guideShow: "Show guide",
+  steps: [
+    ["Mark ", "Mikko Korhonen", " as sick"],
+    ["", "Koivisto", ": choose the best substitute"],
+    ["", "Rantanen", ": the substitute can only start 45 min late"],
+    ["", "Lindholm", ": no substitute, propose a new time"],
+    ["Mark a customer message as sent", "", ""],
+  ],
+  show: "Show",
+  prevDay: "Previous working day",
+  nextDay: "Next working day",
+  toDemoDay: "Back to demo day",
+  openCount: (n) => `${n} ${n === 1 ? "visit" : "visits"} without a cleaner`,
+  allCovered: "Every visit has a cleaner",
+  confirmPending: (n) => `${n} awaiting customer confirmation`,
+  working: (a, b) => `${a}/${b} working`,
+  dismiss: "Dismiss",
+  noCleaner: "No cleaner",
+  details: "Details",
+  queue: "Work queue",
+  queueSub: (n) => `${n} ${n === 1 ? "visit needs" : "visits need"} a substitute`,
+  queueNone: "No open visits",
+  allDone: "All visits are covered.",
+  emptyHelp: "When someone falls sick, select them in the day view and report the absence. Their visits will appear here.",
+  regularOf: (name) => `regular cleaner ${first(name)}`,
+  tabsLabel: "Messages and log",
+  messages: "Customer messages",
+  logTab: "Activity log",
+  messagesEmpty: "Message drafts appear here when you choose a substitute or a new time.",
+  sms: "text message",
+  sent: "Sent",
+  draft: "Draft",
+  copy: "Copy",
+  copied: "Message copied to the clipboard.",
+  markSent: "Mark as sent",
+  logEmpty: "Every change is recorded here with its time.",
+  footer: "All names and data are made up. The demo is not connected to any real system, and no messages are sent.",
+  dayVisits: "Visits of the day",
+  cleaner: "Cleaner",
+  open: "Open",
+  openSub: (n) => `${n} without a cleaner`,
+  sick: "Sick",
+  confirmShort: "Confirm with customer",
+  substitute: "Substitute",
+  moved: "Moved",
+  at: "at",
+  status: { suunniteltu: "Planned", avoin: "No cleaner", tuurattu: "Covered", siirretty: "New time proposed" },
+  agreed: (d, t) => `Agreed ${d} at ${t}`,
+  regular: "Regular cleaner",
+  doneBy: "Done by",
+  pkg: "Package",
+  pets: "Pets",
+  noPets: "No pets",
+  access: "Access",
+  confirmNote: "The time moved by more than 30 minutes. The customer must confirm the new time and door access.",
+  showDraft: "Show message draft",
+  coveredNote: (name) => `${name} will do the visit.`,
+  plannedNote: (name) => `If ${first(name)} can't make it, mark them as sick. The visit then opens for a substitute.`,
+  openPerson: (name) => `Open ${name}`,
+  suggested: "Suggested substitutes",
+  best: "Best match",
+  pts: "pts",
+  scoreLabel: (n) => `Score ${n}`,
+  choose: "Choose as substitute",
+  showTop: "Show only the top 3",
+  showAll: (n) => `Show all ${n}`,
+  noSub: (d) => `${d}: no suitable substitute`,
+  noSubBody: "Propose a new time to the customer. The search covers weekdays 8–18, skips public holidays and prefers the regular cleaner.",
+  freeTimes: "Free times",
+  noSlots: "No free time in the next 15 working days. Contact the customer.",
+  isRegular: "regular cleaner",
+  knowsHome: "knows the home",
+  propose: "Propose this time",
+  whyNot: "Why the others don't fit",
+  override: "Pick someone else manually",
+  pickCleaner: "Choose a cleaner",
+  checkPick: "Check and choose",
+  rulesHint: "The rules are always checked before saving.",
+  homeArea: (d) => `Home area ${d}`,
+  skills: "Skills",
+  allergies: "Allergies",
+  noAllergies: "No allergies",
+  thisWeek: "This week",
+  reportAbsence: "Report an absence",
+  sickOn: (d) => `Sick ${d}`,
+  sickTwo: (a, b) => `Sick ${a} and ${b}`,
+  sickHint: "The visits open up and a substitute is searched for each one.",
+  sickNote: (name, d) => `${first(name)} is marked sick on ${d}.`,
+  undo: "Undo sick mark",
+  undoHint: "Open visits go back to them. Visits already covered stay with the substitute.",
+  visitsOn: (d) => `Visits ${d}`,
+  noVisits: "No visits on this day.",
+  coveredBy: (name) => `covered by ${first(name)}`,
+};
+
+/* ---------- text builders ---------- */
+
+export function makeT(lang: Lang) {
+  const d = lang === "fi" ? fi : en;
+  const date = (iso: string) => fmtDate(iso, lang);
+  const time = (m: number) => fmtTime(m, lang);
+  const hrs = (h: number) => fmtHours(h, lang);
+
+  const reason = (r: Reason): string => {
+    switch (r.code) {
+      case "knows": return lang === "fi" ? `Tuntee kodin (${r.n} ${r.n === 1 ? "käynti" : "käyntiä"})` : `Knows the home (${r.n} ${r.n === 1 ? "visit" : "visits"})`;
+      case "newHome": return lang === "fi" ? "Ei aiempia käyntejä tässä kodissa" : "Has not been to this home before";
+      case "drive": return lang === "fi" ? `Ajomatka ${hrs(r.km)} km` : `Drive ${hrs(r.km)} km`;
+      case "startSame": return lang === "fi" ? `Aloitus sovitusti klo ${time(r.time)}` : `Starts as agreed at ${time(r.time)}`;
+      case "startSlide": return lang === "fi" ? `Aloitus klo ${time(r.time)} (${signed(r.shift)} min, liukuman sisällä)` : `Starts at ${time(r.time)} (${signed(r.shift)} min, within the 30-min slide)`;
+      case "startConfirm": return lang === "fi" ? `Aloitus klo ${time(r.time)} (${signed(r.shift)} min): vahvista asiakkaalta` : `Starts at ${time(r.time)} (${signed(r.shift)} min): confirm with customer`;
+      case "hours": return lang === "fi" ? `Viikkotunnit ${hrs(r.h)}/${hrs(r.max)} h` : `Weekly hours ${hrs(r.h)}/${hrs(r.max)} h`;
+      case "key": return lang === "fi" ? "Avain noudettava toimistolta" : "Key must be picked up from the office";
+    }
+  };
+
+  const reject = (r: RejectReason): string => {
+    switch (r.code) {
+      case "absent": return lang === "fi" ? "Poissa (sairas tai lomalla)" : "Absent (sick or on holiday)";
+      case "skill": return SKILL_MISSING[lang][r.service];
+      case "allergy": return lang === "fi" ? `Allergia: ${PET.fi[r.pet]}` : `Allergic to ${PET.en[r.pet]}s`;
+      case "hoursFull": return lang === "fi" ? `Viikkotunnit täynnä (${hrs(r.h)}/${hrs(r.max)} h)` : `Weekly hours full (${hrs(r.h)}/${hrs(r.max)} h)`;
+      case "noTime": return lang === "fi" ? "Ei vapaata aikaa ajomatkoineen" : "No free time, travel included";
+    }
+  };
+
+  const log = (e: LogEvent): string => {
+    switch (e.k) {
+      case "sick": {
+        const span = e.from === e.to ? date(e.from) : `${date(e.from)}–${date(e.to)}`;
+        return lang === "fi" ? `${e.cleaner} merkitty sairaaksi ${span}. ${e.opened} käyntiä avattiin tuurattavaksi.` : `${e.cleaner} marked sick ${span}. ${e.opened} visits opened for a substitute.`;
+      }
+      case "undo":
+        return lang === "fi" ? `${e.cleaner}: sairausmerkintä peruttu. ${e.back} avointa käyntiä palasi hänelle; jo tuuratut käynnit pysyvät ennallaan.` : `${e.cleaner}: sick mark undone. ${e.back} open visits went back to them; visits already covered stay as they are.`;
+      case "assign": {
+        const flag = e.confirm ? (lang === "fi" ? " Aika muuttui yli 30 min: vahvistetaan asiakkaalta." : " Time moved over 30 min: customer to confirm.") : "";
+        return lang === "fi" ? `${e.customer} ${date(e.date)}: tuuraajaksi ${e.cleaner}, klo ${time(e.start)}.${flag}` : `${e.customer} ${date(e.date)}: ${e.cleaner} substitutes at ${time(e.start)}.${flag}`;
+      }
+      case "resched":
+        return lang === "fi" ? `${e.customer}: käynti siirretty ${date(e.from)} → ${date(e.to)} klo ${time(e.start)}, ${e.cleaner}. Odottaa asiakkaan vahvistusta.` : `${e.customer}: visit moved ${date(e.from)} → ${date(e.to)} at ${time(e.start)}, ${e.cleaner}. Awaiting customer confirmation.`;
+      case "sent":
+        return lang === "fi" ? `Viesti asiakkaalle ${e.customer} merkitty lähetetyksi.` : `Message to ${e.customer} marked as sent.`;
+    }
+  };
+
+  const error = (e: ErrorEvent): string =>
+    e.k === "cannot"
+      ? (lang === "fi" ? `${e.cleaner} ei voi ottaa käyntiä: ${reject(e.reason)}.` : `${e.cleaner} can't take the visit: ${reject(e.reason)}.`)
+      : (lang === "fi" ? `Aika ei ole enää vapaana: ${reject(e.reason)}.` : `That time is no longer free: ${reject(e.reason)}.`);
+
+  const message = (m: MessageData): string => {
+    const c = first(m.cleaner);
+    if (m.kind === "sub") {
+      if (lang === "fi") {
+        const who = m.knows > 0 ? `${c}, joka on siivonnut kotisi aiemmin,` : c;
+        const when = m.start === m.originalStart ? `sovittuun aikaan klo ${time(m.start)}` : `klo ${time(m.start)} (sovittu aika oli klo ${time(m.originalStart)})`;
+        const conf = m.needsConfirm ? " Aika muuttuu yli puoli tuntia, joten vahvistathan vastaamalla tähän viestiin, sopiiko uusi aika ja oven avaus." : "";
+        return `Hei ${m.customer}! Vakiosiivoojasi ei valitettavasti pääse ${date(m.date)} sovitulle käynnille. Kotisi siivoaa ${who} ${when}.${conf} Ystävällisin terveisin, asiakaspalvelu`;
+      }
+      const who = m.knows > 0 ? `${c}, who has cleaned your home before,` : c;
+      const when = m.start === m.originalStart ? `at the agreed time, ${time(m.start)}` : `at ${time(m.start)} (the agreed time was ${time(m.originalStart)})`;
+      const conf = m.needsConfirm ? " The time changes by more than half an hour, so please reply to confirm that the new time and door access work for you." : "";
+      return `Hi ${m.customer}! Unfortunately your regular cleaner can't make it to the visit on ${date(m.date)}. Your home will be cleaned by ${who} ${when}.${conf} Kind regards, Customer service`;
+    }
+    if (lang === "fi") {
+      const who = m.isRegular ? `vakiosiivoojasi ${c}` : c;
+      return `Hei ${m.customer}! Vakiosiivoojasi ei valitettavasti pääse ${date(m.originalDate)} sovitulle käynnille, emmekä löytäneet hänelle tuuraajaa. Ehdotamme uutta aikaa ${date(m.date)} klo ${time(m.start)}, siivoajana ${who}. Vastaathan tähän viestiin, sopiiko aika. Ystävällisin terveisin, asiakaspalvelu`;
+    }
+    const who = m.isRegular ? `your regular cleaner ${c}` : c;
+    return `Hi ${m.customer}! Unfortunately your regular cleaner can't make it to the visit on ${date(m.originalDate)}, and we could not find a substitute. We suggest a new time: ${date(m.date)} at ${time(m.start)}, cleaned by ${who}. Please reply to let us know if it works for you. Kind regards, Customer service`;
+  };
+
+  return {
+    ...d, date, time, hrs, reason, reject, log, error, message,
+    service: (s: ServiceType) => SERVICE[lang][s],
+    pet: (p: Pet) => PET[lang][p],
+    accessOf: (a: Access) => ACCESS[lang][a],
+    pkgOf: (p: Customer["pkg"]) => PKG[lang][p],
+  };
+}
+
+export type T = ReturnType<typeof makeT>;
+
+const Ctx = createContext<T>(makeT("fi"));
+export const I18nProvider = ({ lang, children }: { lang: Lang; children: ReactNode }) => <Ctx.Provider value={makeT(lang)}>{children}</Ctx.Provider>;
+export const useT = () => useContext(Ctx);
