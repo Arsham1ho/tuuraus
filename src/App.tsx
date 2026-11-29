@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEMO_TODAY } from "./data/seed.js";
 import { dayReportCsv } from "./domain/report.js";
-import { nextWorkingDay, prevWorkingDay } from "./domain/time.js";
+import { nextWorkingDay, prevWorkingDay, weekDays } from "./domain/time.js";
 import { I18nProvider, useT, type Lang } from "./i18n.js";
 import type { Connection } from "./integrations/sms.js";
 import { useStore, type Message } from "./state/store.js";
@@ -13,7 +13,7 @@ import { SettingsMenu } from "./ui/SettingsMenu.js";
 import { Timeline, type Preview, type Selection } from "./ui/Timeline.js";
 import { VisitPanel } from "./ui/VisitPanel.js";
 import { Segmented } from "./ui/Segmented.js";
-import { WeekView, weekDays } from "./ui/WeekView.js";
+import { WeekView } from "./ui/WeekView.js";
 
 const LANG_KEY = "tuuraus-lang";
 const THEME_KEY = "tuuraus-theme";
@@ -62,8 +62,12 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // A new step always shows the step, not old details.
-  useEffect(() => { setSelection(null); }, [flow.step]);
+  // A new step always shows the step, not old details (adjusting state during render, as React recommends).
+  const [shownStep, setShownStep] = useState(flow.step);
+  if (shownStep !== flow.step) {
+    setShownStep(flow.step);
+    setSelection(null);
+  }
 
   // On narrow screens the panel is below the timeline: bring it into view when something is picked.
   useEffect(() => {

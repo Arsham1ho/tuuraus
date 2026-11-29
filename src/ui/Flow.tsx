@@ -1,39 +1,17 @@
 import { useState } from "react";
 import { isAbsent } from "../domain/substitutes.js";
-import { inRange, nextWorkingDay } from "../domain/time.js";
-import type { Visit, World } from "../domain/types.js";
+import { nextWorkingDay } from "../domain/time.js";
+import type { Visit } from "../domain/types.js";
 import type { Connection } from "../integrations/sms.js";
 import { useT } from "../i18n.js";
 import type { Action, Message, State, Step } from "../state/store.js";
+import { affectedVisits, stepsDone } from "../state/flow.js";
 import { Avatar, AvatarStack } from "./Avatar.js";
 import { Icon } from "./Icon.js";
 import { Messages } from "./Messages.js";
 import { Segmented } from "./Segmented.js";
 import type { Preview } from "./Timeline.js";
 import { VisitPanel } from "./VisitPanel.js";
-
-/** The visits touched by the absence being handled, in time order. */
-export function affectedVisits(world: World, s: State): Visit[] {
-  const { cleanerId, from, to } = s.flow;
-  if (!cleanerId || !from || !to) return [];
-  return world.visits
-    .filter((v) => v.plannedCleanerId === cleanerId && inRange(v.originalDate, from, to))
-    .sort((a, b) => a.originalDate.localeCompare(b.originalDate) || a.originalStart - b.originalStart);
-}
-
-export function stepsDone(s: State): boolean[] {
-  const aff = affectedVisits(s.world, s);
-  const open = aff.filter((v) => v.status === "avoin").length;
-  const msgs = s.messages.filter((m) => aff.some((v) => v.id === m.visitId));
-  const d1 = !!s.flow.cleanerId;
-  return [
-    d1,
-    d1 && (s.flow.step > 2 || open === 0),
-    d1 && open === 0,
-    d1 && msgs.length > 0 && msgs.every((m) => m.status === "sent"),
-    false,
-  ];
-}
 
 /** The five-step bar. Steps after the first unlock once an absence is reported. */
 export function Stepper({ state, dispatch }: { state: State; dispatch: (a: Action) => void }) {

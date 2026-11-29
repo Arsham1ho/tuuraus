@@ -1,16 +1,10 @@
 import { RULES } from "../domain/rules.js";
-import { addDays, isHoliday, weekStart } from "../domain/time.js";
+import { isHoliday, weekDays } from "../domain/time.js";
 import type { World } from "../domain/types.js";
 import { useT } from "../i18n.js";
 import { Avatar } from "./Avatar.js";
 
 const SPAN = RULES.dayEnd - RULES.dayStart;
-
-/** Monday to Friday of the week that contains date. */
-export function weekDays(date: string): string[] {
-  const mon = weekStart(date);
-  return [0, 1, 2, 3, 4].map((i) => addDays(mon, i));
-}
 
 /** The whole working week: one mini schedule per cleaner and day. Click a day to open it. */
 export function WeekView({ world, date, onOpenDay }: { world: World; date: string; onOpenDay: (d: string) => void }) {

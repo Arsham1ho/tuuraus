@@ -97,6 +97,9 @@ function apply(s: State, a: Action): State {
   const w = s.world;
   switch (a.type) {
     case "markSick": {
+      // Unknown cleaner, reversed dates or days already marked: nothing to do.
+      if (!w.cleaners.some((c) => c.id === a.cleanerId) || a.to < a.from) return s;
+      if (w.absences.some((x) => x.cleanerId === a.cleanerId && x.from <= a.to && a.from <= x.to)) return s;
       const reason = a.reason ?? "sairas";
       const absences = [...w.absences, { cleanerId: a.cleanerId, from: a.from, to: a.to, reason }];
       let opened = 0;
@@ -136,7 +139,8 @@ function apply(s: State, a: Action): State {
     case "assign": {
       const v = w.visits.find((x) => x.id === a.visitId);
       const c = w.cleaners.find((x) => x.id === a.cleanerId);
-      if (!v || !c) return s;
+      // Only a visit that has lost its cleaner can get a substitute.
+      if (!v || !c || v.status !== "avoin") return s;
       // Check the rules again at the moment of saving, so an override can never break them.
       const e = evaluate(w, { ...v, cleanerId: null }, c, v.date, s.weights);
       if (!e.ok) return { ...s, error: { k: "cannot", cleaner: c.name, reason: e.reason } };
@@ -158,7 +162,7 @@ function apply(s: State, a: Action): State {
     case "reschedule": {
       const v = w.visits.find((x) => x.id === a.visitId);
       const c = w.cleaners.find((x) => x.id === a.cleanerId);
-      if (!v || !c) return s;
+      if (!v || !c || v.status !== "avoin") return s;
       const e = evaluate(w, { ...v, cleanerId: null, start: a.start }, c, a.date, s.weights);
       if (!e.ok) return { ...s, error: { k: "taken", reason: e.reason } };
       const nv: Visit = { ...v, date: a.date, start: e.start, cleanerId: c.id, status: "siirretty", needsCustomerConfirm: true, driveCost: e.cost };

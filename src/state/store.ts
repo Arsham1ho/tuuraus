@@ -46,29 +46,6 @@ export function useStore() {
 
   const set = useCallback((s: State) => { current.current = s; setState(s); }, []);
 
-  useEffect(() => {
-    let alive = true;
-    api.load()
-      .then((s) => {
-        if (!alive) return;
-        confirmed.current = s;
-        const replay = early.current.filter((a) => !LOCAL_ONLY.has(a.type));
-        early.current = [];
-        set(replay.reduce(reducer, s));
-        setMode("server");
-        for (const a of replay) {
-          const key = crypto.randomUUID();
-          enqueueRef.current?.(() => api.command(a, key));
-        }
-      })
-      .catch(() => { early.current = []; if (alive) setMode("local"); });
-    return () => { alive = false; };
-  }, [set]);
-
-  useEffect(() => {
-    if (mode !== "server") localStorage.setItem(KEY, JSON.stringify({ ...state, undo: undefined }));
-  }, [state, mode]);
-
   /** Runs a server call after the ones before it, then adopts the server's answer when nothing else is waiting. */
   const enqueue = useCallback((job: () => Promise<State>) => {
     pending.current++;
@@ -87,8 +64,28 @@ export function useStore() {
     );
   }, [set]);
 
-  const enqueueRef = useRef(enqueue);
-  enqueueRef.current = enqueue;
+  useEffect(() => {
+    let alive = true;
+    api.load()
+      .then((s) => {
+        if (!alive) return;
+        confirmed.current = s;
+        const replay = early.current.filter((a) => !LOCAL_ONLY.has(a.type));
+        early.current = [];
+        set(replay.reduce(reducer, s));
+        setMode("server");
+        for (const a of replay) {
+          const key = crypto.randomUUID();
+          enqueue(() => api.command(a, key));
+        }
+      })
+      .catch(() => { early.current = []; if (alive) setMode("local"); });
+    return () => { alive = false; };
+  }, [set, enqueue]);
+
+  useEffect(() => {
+    if (mode !== "server") localStorage.setItem(KEY, JSON.stringify({ ...state, undo: undefined }));
+  }, [state, mode]);
 
   const dispatch = useCallback((a: Action) => {
     if (mode === "connecting") { early.current.push(a); set(reducer(current.current, a)); return; }

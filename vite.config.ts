@@ -3,9 +3,9 @@ import react from "@vitejs/plugin-react";
 
 /** With TUURAUS_API=memory, the dev and preview servers also serve /api on an in-memory Postgres. */
 function memoryApi(): Plugin {
-  const mount = async (use: (fn: never) => void) => {
+  const mount = async (attach: (fn: never) => void) => {
     const { createDevApi } = await import("./server/devApi.js");
-    use((await createDevApi()) as never);
+    attach((await createDevApi()) as never);
   };
   return {
     name: "tuuraus-memory-api",

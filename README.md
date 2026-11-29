@@ -30,9 +30,41 @@ npm test           # yksikkötestit (Vitest)
 npx playwright install chromium   # kerran
 npm run e2e        # selaintestit (Playwright)
 npm run build      # tuotantoversio kansioon dist/
+npm run check      # lint + tyypit + yksikkö- ja selaintestit
 ```
 
 Vaatii Node.js 20 tai uudemman.
+
+## Arkkitehtuuri
+
+```mermaid
+flowchart LR
+  subgraph Selain
+    UI["React-käyttöliittymä<br/>5 vaihetta, päivä- ja viikkonäkymä"]
+    Store["useStore<br/>optimistinen päivitys + palautus"]
+    R1["reducer + domain<br/>(säännöt)"]
+  end
+  subgraph Vercel["Vercel-funktiot /api"]
+    H["route(): istunto, validointi, virheet"]
+    S["service: komento transaktiossa,<br/>idempotenssiavain, viestipalvelu"]
+    R2["sama reducer + domain"]
+  end
+  DB[("Postgres<br/>sessions, visits, absences,<br/>messages, log_entries, commands,<br/>sms_deliveries")]
+  UI --> Store --> R1
+  Store -- "POST /api/command<br/>Idempotency-Key" --> H --> S --> R2
+  S <--> DB
+```
+
+**Päätökset lyhyesti**
+
+| Päätös | Miksi | Hinta |
+|---|---|---|
+| Sama reducer selaimessa ja palvelimella | Säännöt yhdessä paikassa, käyttöliittymä reagoi heti | Palvelin lataa istunnon tilan jokaiseen komentoon (riittää tähän kokoon) |
+| Komennot eivät suoraan CRUD-kutsuja | Jokainen muutos on nimetty toiminto, joka voidaan validoida, kirjata ja kumota | Uusi toiminto vaatii reducer-haaran ja validoinnin |
+| Idempotenssiavain + transaktio | Verkkovirheen jälkeinen uudelleenlähetys ei tee muutosta kahdesti | Pieni `commands`-taulu |
+| Istunto per kävijä | Julkinen demo: arvioijat eivät sotke toistensa dataa | Vanhat istunnot pitäisi siivota ajastetusti (ei vielä tehty) |
+| Viitetiedot koodissa (siivoojat, asiakkaat) | Oikeassa järjestelmässä ne tulisivat ERP:stä integraation kautta | Ei muokattavissa käyttöliittymästä |
+| Selaintila ilman tietokantaa | Demo toimii aina, myös `npm run dev` ilman tiliä | Kaksi tilaa testattava (molemmille on selaintestit) |
 
 ## Taustajärjestelmä (API + Postgres)
 
@@ -56,6 +88,8 @@ Sama liiketoimintalogiikka (`src/domain`, `src/state/reducer.ts`) ajetaan sekä 
 ## Ratkaistu ongelma
 
 Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän sairastuu aamulla, työvuorosuunnittelijan pitää nopeasti löytää jokaiselle hänen käynnilleen tuuraaja: jolla on vapaata aikaa ajomatkat huomioiden, oikea osaaminen (esim. ikkunanpesu) eikä allergiaa asiakkaan lemmikeille, ja mieluiten joka tuntee kodin ja on lähellä. Lisäksi asiakkaalle pitää ilmoittaa muutoksesta. Demo tekee haun, perustelee jokaisen ehdotuksen ja tekee asiakasviestin luonnoksen.
+
+**Poissaolo voi olla sairaus tai loma**, kestoltaan päivä, kaksi päivää tai työviikko. **Viikkonäkymä** näyttää kaikkien siivoojien viikon ja viikon yhteenvedon.
 
 **Työnkulku viitenä vaiheena:** 1 poissaolo → 2 käynnit → 3 tuuraajat → 4 asiakasviestit → 5 yhteenveto. Vaihepalkista voi palata mihin tahansa vaiheeseen, ja päivänäkymä pysyy koko ajan näkyvissä.
 
@@ -86,8 +120,8 @@ Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän saira
 
 ## Testaus
 
-- **42 yksikkötestiä (Vitest)**, joista 9 palvelimelle Postgres-tietokantaa vasten, säännöille, automaattiselle täytölle, painoille, kustannuksille, raportille, viestipalvelun uudelleenyrityksille ja käännöksille: poissa oleva ei saa ehdotusta, allergia estää, ikkunanpesu vain koulutetuille, ajomatka huomioidaan, viikkotunnit eivät ylity, ei päällekkäisyyksiä, kodin tunteva sijoittuu korkeammalle, 30 min raja, uusi aika ei osu viikonloppuun, pyhäpäivään tai klo 8–18 ulkopuolelle.
-- **9 selaintestiä (Playwright)**, joista 2 oikeaa API:a vasten: koko viisivaiheinen työnkulku esikatseluineen ja kumoamisineen, koko työnkulku kaikkine poikkeuksineen, automaattinen täyttö ja asiakkaan vastaus, painojen säätö, viestien lähetys epävakaalla yhteydellä, raportin lataus, tilan säilyminen ja palautus sekä kielen vaihto.
+- **49 yksikkötestiä (Vitest)**, joista 10 palvelimelle Postgres-tietokantaa vasten ja 6 reunatapauksille (esim. jo hoidetun käynnin uudelleenvaraus, päällekkäinen poissaolo), säännöille, automaattiselle täytölle, painoille, kustannuksille, raportille, viestipalvelun uudelleenyrityksille ja käännöksille: poissa oleva ei saa ehdotusta, allergia estää, ikkunanpesu vain koulutetuille, ajomatka huomioidaan, viikkotunnit eivät ylity, ei päällekkäisyyksiä, kodin tunteva sijoittuu korkeammalle, 30 min raja, uusi aika ei osu viikonloppuun, pyhäpäivään tai klo 8–18 ulkopuolelle.
+- **11 selaintestiä (Playwright)**, joista 3 oikeaa API:a vasten (myös hidas ensimmäinen lataus): koko viisivaiheinen työnkulku esikatseluineen ja kumoamisineen, koko työnkulku kaikkine poikkeuksineen, automaattinen täyttö ja asiakkaan vastaus, painojen säätö, viestien lähetys epävakaalla yhteydellä, raportin lataus, tilan säilyminen ja palautus sekä kielen vaihto.
 - **Käsin:** puhelimen ja tietokoneen näytöllä, näppäimistöllä, sivun päivitys.
 - Käytin tekoälytyökalua (Claude Code) koodin kirjoittamisen apuna. Määrittelin säännöt itse, luin koodin ja varmistin toiminnan testeillä sekä käymällä jokaisen näkymän läpi.
 

@@ -80,3 +80,9 @@ export function fmtHours(h: number, lang: Lang = "fi"): string {
   const s = (Math.round(h * 10) / 10).toString();
   return lang === "fi" ? s.replace(".", ",") : s;
 }
+
+/** Monday to Friday of the week that contains date. */
+export function weekDays(date: string): string[] {
+  const mon = weekStart(date);
+  return [0, 1, 2, 3, 4].map((i) => addDays(mon, i));
+}

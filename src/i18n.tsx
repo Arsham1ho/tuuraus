@@ -505,6 +505,7 @@ const en: Dict = {
 
 /* ---------- text builders ---------- */
 
+// oxlint-disable-next-line react/only-export-components -- a context module exports its value builder and hook next to the provider
 export function makeT(lang: Lang) {
   const d = lang === "fi" ? fi : en;
   const date = (iso: string) => fmtDate(iso, lang);
@@ -617,4 +618,5 @@ export type T = ReturnType<typeof makeT>;
 
 const Ctx = createContext<T>(makeT("fi"));
 export const I18nProvider = ({ lang, children }: { lang: Lang; children: ReactNode }) => <Ctx.Provider value={makeT(lang)}>{children}</Ctx.Provider>;
+// oxlint-disable-next-line react/only-export-components -- a context module exports its value builder and hook next to the provider
 export const useT = () => useContext(Ctx);
