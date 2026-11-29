@@ -3,7 +3,7 @@ import { buildWorld, DEMO_TODAY } from "../data/seed";
 import { travelMin } from "./distance";
 import { nextFreeSlots } from "./reschedule";
 import { RULES, WEIGHTS } from "./rules";
-import { evaluate, rankSubstitutes, startOptions } from "./substitutes";
+import { evaluate, rankSubstitutes, startOptions, weekHours } from "./substitutes";
 import { fmtDate, fmtHours, fmtTime, isWorkingDay, nextWorkingDay, toMin, weekStart } from "./time";
 import type { Cleaner, Visit, World } from "./types";
 
@@ -88,7 +88,9 @@ describe("hard rules", () => {
 
   it("refuses a cleaner whose weekly hours would go over the limit", () => {
     const w = buildWorld();
-    const c = { ...cleaner(w, "c2"), maxWeeklyHours: 25 };
+    const v0 = visitOf(w, "m1");
+    // Limit set just above what she already works this week, so a 2.5 h visit no longer fits.
+    const c = { ...cleaner(w, "c2"), maxWeeklyHours: weekHours(w, "c2", v0.date) + 1 };
     w.cleaners = w.cleaners.map((x) => (x.id === "c2" ? c : x));
     const e = evaluate(w, visitOf(w, "m1"), c);
     expect(e.ok).toBe(false);

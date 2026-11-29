@@ -96,12 +96,12 @@ test("scoring weights can be changed and reset", async ({ page }) => {
   await page.getByRole("button", { name: "Sairas ma 7.12.", exact: true }).click();
   await page.getByRole("button", { name: /^Koivisto/ }).click();
   await page.locator("summary", { hasText: "Lisätiedot" }).click();
-  const top = page.locator(".cand").first();
-  await expect(top).toContainText("100");
+  const score = page.locator(".cand").first().locator(".score");
+  const before = (await score.textContent())!;
   await page.getByRole("slider", { name: /Tuntee kodin/ }).fill("0");
-  await expect(top).not.toContainText("100");
+  await expect(score).not.toHaveText(before);
   await page.getByRole("button", { name: "Palauta oletuspainot" }).click();
-  await expect(top).toContainText("100");
+  await expect(score).toHaveText(before);
 });
 
 test("sending retries on a flaky line, the cost shows, and the day report downloads", async ({ page }) => {

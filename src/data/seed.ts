@@ -124,10 +124,15 @@ function weekdayTemplate(): Record<number, Record<string, Slot[]>> {
         const pets = pet().filter((p) => !c.allergies.includes(p));
         return cu(`g${n}`, SURNAMES[n % SURNAMES.length] + (n >= SURNAMES.length ? " " + String.fromCharCode(65 + Math.floor(n / SURNAMES.length)) : ""), pick(), c.id, { pets });
       };
-      out[wd][c.id] = [
-        [mk(), "08:30", 150, "kotisiivous"],
-        [mk(), "12:00", 150, "kotisiivous"],
-      ];
+      // Different rhythms per cleaner and day, so someone is usually free to substitute.
+      const k = (CLEANERS.indexOf(c) + wd) % 4;
+      const first = ["08:00", "08:30", "09:00", "10:00"][k];
+      const second = ["11:00", "12:00", "13:00", "13:30"][k];
+      const len1 = [120, 150, 120, 90][k];
+      const len2 = [150, 120, 90, 120][k];
+      out[wd][c.id] = k === 3 && wd % 2 === 0
+        ? [[mk(), first, len1, "kotisiivous"]] // a lighter day now and then
+        : [[mk(), first, len1, "kotisiivous"], [mk(), second, len2, "kotisiivous"]];
     }
   }
   return out;
