@@ -56,9 +56,11 @@ interface Props {
   onShowMessages: () => void;
   onPreview: (p: Preview | null) => void;
   onOpenVisit: (id: string) => void;
+  /** Inside the five-step flow the step itself moves on, so the panel's own "next" button is hidden. */
+  inFlow?: boolean;
 }
 
-export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onShowMessages, onPreview, onOpenVisit }: Props) {
+export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onShowMessages, onPreview, onOpenVisit, inFlow }: Props) {
   const t = useT();
   const [showAll, setShowAll] = useState(false);
   const [override, setOverride] = useState("");
@@ -120,7 +122,7 @@ export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onS
         </div>
       )}
 
-      {visit.status !== "avoin" && visit.status !== "suunniteltu" && nextOpen && (
+      {!inFlow && visit.status !== "avoin" && visit.status !== "suunniteltu" && nextOpen && (
         <button type="button" className="btn primary next-btn" onClick={() => onOpenVisit(nextOpen.id)}>
           {t.nextOpen(nextOpenName)} <Icon name="right" size={16} />
         </button>

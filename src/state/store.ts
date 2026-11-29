@@ -22,6 +22,14 @@ export interface LogEntry {
   ev: LogEvent;
 }
 
+export type Step = 1 | 2 | 3 | 4 | 5;
+export interface Flow {
+  step: Step;
+  cleanerId?: string;
+  from?: string;
+  to?: string;
+}
+
 export interface State {
   world: World;
   date: string;
@@ -29,6 +37,8 @@ export interface State {
   log: LogEntry[];
   error: ErrorEvent | null;
   weights: Weights;
+  /** The absence being handled in the five-step flow. */
+  flow: Flow;
   /** The state before the last planning change, kept in memory only, for one-step undo. */
   undo?: State;
 }
@@ -44,13 +54,15 @@ export type Action =
   | { type: "msgUpdate"; id: string; status: Message["status"]; attempts: number; ev?: LogEvent }
   | { type: "setDate"; date: string }
   | { type: "clearError" }
+  | { type: "flowGo"; step: Step }
+  | { type: "flowNew" }
   | { type: "undo" }
   | { type: "reset" };
 
-const KEY = "tuuraus-demo-v3";
+const KEY = "tuuraus-demo-v4";
 
 export function initialState(): State {
-  return { world: buildWorld(), date: DEMO_TODAY, messages: [], log: [], error: null, weights: WEIGHTS };
+  return { world: buildWorld(), date: DEMO_TODAY, messages: [], log: [], error: null, weights: WEIGHTS, flow: { step: 1 } };
 }
 
 const now = () => new Date().toLocaleTimeString("fi-FI", { hour: "2-digit", minute: "2-digit" });
@@ -96,7 +108,8 @@ function apply(s: State, a: Action): State {
         return v;
       });
       return {
-        ...s, world: { ...w, absences, visits }, error: null,
+        ...s, world: { ...w, absences, visits }, error: null, date: a.from,
+        flow: { step: 2, cleanerId: a.cleanerId, from: a.from, to: a.to },
         log: addLog(s, { k: "sick", cleaner: nameOf(w, a.cleanerId), from: a.from, to: a.to, opened }),
       };
     }
@@ -115,6 +128,7 @@ function apply(s: State, a: Action): State {
       });
       return {
         ...s, world: { ...w, absences, visits }, error: null,
+        flow: s.flow.cleanerId === a.cleanerId ? { step: 1 } : s.flow,
         log: addLog(s, { k: "undo", cleaner: nameOf(w, a.cleanerId), back }),
       };
     }
@@ -187,6 +201,11 @@ function apply(s: State, a: Action): State {
       const back: Visit = { ...v, cleanerId: null, status: "avoin", date: v.originalDate, start: v.originalStart, needsCustomerConfirm: false, driveCost: undefined };
       return { ...s, world: replaceVisit(w, back), date: v.originalDate, log: addLog(s, { k: "declined", customer: cust }) };
     }
+
+    case "flowGo":
+      return { ...s, flow: { ...s.flow, step: a.step }, error: null };
+    case "flowNew":
+      return { ...s, flow: { step: 1 }, error: null };
 
     case "setWeights":
       return { ...s, weights: a.weights };

@@ -4,7 +4,7 @@ test("cleaner falls sick: substitute, late start and new time", async ({ page })
   await page.goto("/");
   await expect(page.getByText("Kaikilla käynneillä on siivooja")).toBeVisible();
 
-  await page.getByRole("button", { name: /Mikko Korhonen/ }).click();
+  await page.getByRole("button", { name: "Mikko Korhonen", exact: true }).click();
   await page.getByRole("button", { name: "Sairas ma 7.12.", exact: true }).click();
   await expect(page.getByText("3 käyntiä ilman siivoojaa")).toBeVisible();
 
@@ -41,7 +41,7 @@ test("cleaner falls sick: substitute, late start and new time", async ({ page })
 
 test("state survives a refresh and reset restores the sample data", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Mikko Korhonen/ }).click();
+  await page.getByRole("button", { name: "Mikko Korhonen", exact: true }).click();
   await page.getByRole("button", { name: "Sairas ma 7.12.", exact: true }).click();
   await page.reload();
   await expect(page.getByText("3 käyntiä ilman siivoojaa")).toBeVisible();
@@ -54,7 +54,7 @@ test("English switch translates the UI, reasons and messages", async ({ page }) 
   await page.goto("/");
   await page.getByRole("tab", { name: "EN", exact: true }).click();
   await expect(page.getByText("Every visit has a cleaner")).toBeVisible();
-  await page.getByRole("button", { name: /Mikko Korhonen/ }).click();
+  await page.getByRole("button", { name: "Mikko Korhonen", exact: true }).click();
   await page.getByRole("button", { name: "Sick Mon 7 Dec", exact: true }).click();
   await page.getByRole("button", { name: /^Koivisto/ }).click();
   await expect(page.locator(".cand").first()).toContainText("Knows the home (3 visits)");
@@ -66,7 +66,7 @@ test("English switch translates the UI, reasons and messages", async ({ page }) 
 
 test("auto-fill covers what it can and the customer can confirm or decline", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Mikko Korhonen/ }).click();
+  await page.getByRole("button", { name: "Mikko Korhonen", exact: true }).click();
   await page.getByRole("button", { name: "Sairas ma 7.12.", exact: true }).click();
   await page.getByRole("button", { name: "Täytä automaattisesti" }).first().click();
   await expect(page.getByText("1 käynti ilman siivoojaa")).toBeVisible();
@@ -88,7 +88,7 @@ test("auto-fill covers what it can and the customer can confirm or decline", asy
 
 test("scoring weights can be changed and reset", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Mikko Korhonen/ }).click();
+  await page.getByRole("button", { name: "Mikko Korhonen", exact: true }).click();
   await page.getByRole("button", { name: "Sairas ma 7.12.", exact: true }).click();
   await page.getByRole("button", { name: /^Koivisto/ }).click();
   await page.getByText("Miten pisteet lasketaan?").click();
@@ -102,7 +102,7 @@ test("scoring weights can be changed and reset", async ({ page }) => {
 
 test("sending retries on a flaky line, the cost shows, and the day report downloads", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Mikko Korhonen/ }).click();
+  await page.getByRole("button", { name: "Mikko Korhonen", exact: true }).click();
   await page.getByRole("button", { name: "Sairas ma 7.12.", exact: true }).click();
   await page.getByRole("button", { name: /^Koivisto/ }).click();
   await expect(page.locator(".cand").first()).toContainText(/Ajomatka 2,8 km · \d+ min · noin \d+,\d\d €/);
@@ -121,16 +121,34 @@ test("sending retries on a flaky line, the cost shows, and the day report downlo
   expect(download.suggestedFilename()).toBe("tuuraus-2026-12-07.csv");
 });
 
-test("preview, find substitutes, next open visit and undo", async ({ page }) => {
+test("five-step flow from absence to summary, with preview and undo", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Aloita: Mikko sairastuu" }).click();
-  await page.getByRole("button", { name: "Sairas ma 7.12.", exact: true }).click();
-  await page.getByRole("button", { name: "Etsi tuuraajat (3)" }).click();
+  // 1 absence
+  await page.getByRole("radio", { name: /Mikko Korhonen/ }).click();
+  await page.getByRole("button", { name: /Merkitse sairaaksi: Mikko Korhonen/ }).click();
+  // 2 visits
+  await expect(page.getByRole("heading", { name: "3 käyntiä tarvitsee ratkaisun" })).toBeVisible();
+  await page.getByRole("button", { name: "Käy läpi yksitellen" }).click();
+  // 3 substitutes, one by one, with the preview in the timeline
+  await expect(page.getByText("Käynti 1/3")).toBeVisible();
   await expect(page.locator(".tl-ghost")).toBeVisible();
   await page.getByRole("button", { name: "Valitse tuuraajaksi" }).first().click();
-  await page.getByRole("button", { name: /Seuraava avoin käynti: Rantanen/ }).click();
-  await expect(page.locator(".p-head h2")).toHaveText("Rantanen");
+  await expect(page.getByText("Käynti 2/3")).toBeVisible();
   await page.getByRole("button", { name: "Valitse tuuraajaksi" }).first().click();
   await page.locator(".toast").getByRole("button", { name: "Kumoa" }).click();
-  await expect(page.getByText("2 käyntiä ilman siivoojaa")).toBeVisible();
+  await expect(page.getByText("Käynti 2/3")).toBeVisible();
+  await page.getByRole("button", { name: "Valitse tuuraajaksi" }).first().click();
+  await expect(page.getByText("Käynti 3/3")).toBeVisible();
+  await page.getByRole("button", { name: "Ehdota tätä aikaa" }).first().click();
+  await expect(page.getByRole("heading", { name: "Kaikki käynnit on hoidettu" })).toBeVisible();
+  // 4 messages
+  await page.locator(".flow-nav").getByRole("button", { name: "Jatka" }).click();
+  await page.locator(".flow-msgs").getByRole("button", { name: /Lähetä kaikki/ }).click();
+  await expect(page.getByRole("heading", { name: "Kaikki viestit on lähetetty." })).toBeVisible({ timeout: 10000 });
+  // 5 summary
+  await page.locator(".flow-nav").getByRole("button", { name: "Jatka" }).click();
+  await expect(page.getByRole("heading", { name: "Yhteenveto" })).toBeVisible();
+  await expect(page.locator(".summary li")).toHaveCount(3);
+  await page.getByRole("button", { name: "Käsittele uusi poissaolo" }).click();
+  await expect(page.getByRole("heading", { name: "Kuka on poissa?" })).toBeVisible();
 });

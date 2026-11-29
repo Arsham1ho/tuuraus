@@ -7,7 +7,9 @@ import { I18nProvider, useT, type Lang } from "./i18n";
 import { gateway, sendWithRetry, type Connection } from "./integrations/sms";
 import { useStore, type Message } from "./state/store";
 import { CleanerPanel } from "./ui/CleanerPanel";
+import { StepPanel, Stepper } from "./ui/Flow";
 import { Icon } from "./ui/Icon";
+import { Messages } from "./ui/Messages";
 import { Segmented } from "./ui/Segmented";
 import { Timeline, type Preview, type Selection } from "./ui/Timeline";
 import { VisitPanel } from "./ui/VisitPanel";
@@ -43,24 +45,26 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
   const [state, dispatch] = useStore();
   const [selection, setSelection] = useState<Selection>(null);
   const [tab, setTab] = useState<"msg" | "log">("msg");
-  const [guideOpen, setGuideOpen] = useState(true);
   const [toast, setToast] = useState<"log" | "copied" | null>(null);
   const [conn, setConn] = useState<Connection>(gateway.connection);
   const [preview, setPreviewState] = useState<Preview | null>(null);
   const setPreview = useCallback((p: Preview | null) => setPreviewState(p), []);
-  const { world, date } = state;
+  const { world, date, flow } = state;
   const sideRef = useRef<HTMLElement>(null);
   const activityRef = useRef<HTMLElement>(null);
   const lastLog = useRef(state.log[0]?.id ?? 0);
 
   useEffect(() => { gateway.connection = conn; }, [conn]);
 
-  // Esc closes the details and returns to the work queue.
+  // Esc closes the details and returns to the current step.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelection(null); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  // A new step always shows the step, not old details.
+  useEffect(() => { setSelection(null); }, [flow.step]);
 
   // On narrow screens the panel is below the timeline: bring it into view when something is picked.
   useEffect(() => {
@@ -82,16 +86,12 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
     if (!toast) return;
     const id = setTimeout(() => setToast(null), state.undo ? 6500 : 4000);
     return () => clearTimeout(id);
-  }, [toast, state.log]);
+  }, [toast, state.log, state.undo]);
 
-  const openAll = world.visits.filter((v) => v.status === "avoin").sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
-  const openToday = openAll.filter((v) => v.date === date);
+  const openToday = world.visits.filter((v) => v.date === date && v.status === "avoin");
   const confirmPending = world.visits.filter((v) => v.needsCustomerConfirm).length;
   const working = world.cleaners.filter((c) => !isAbsent(world, c.id, date)).length;
   const unsent = state.messages.filter((m) => m.status !== "sent").length;
-  const dayVisits = world.visits.filter((v) => v.date === date);
-  const dayHours = dayVisits.reduce((sum, v) => sum + v.durationMin, 0) / 60;
-  const sendable = state.messages.filter((m) => m.status === "draft" || m.status === "failed");
   const dayCost = world.visits
     .filter((v) => v.date === date && v.driveCost && v.cleanerId !== v.plannedCleanerId)
     .reduce((sum, v) => sum + v.driveCost!.eur, 0);
@@ -130,24 +130,12 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
     setSelection({ kind: "visit", id });
   };
   const showMessages = () => { setTab("msg"); activityRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); };
-  const visitByCustomer = (cid: string) => world.visits.find((v) => v.customerId === cid && v.originalDate === DEMO_TODAY);
-
-  // Demo guide: each step ticks itself off from the real state.
-  const v1 = visitByCustomer("m1"), v2 = visitByCustomer("m2"), v3 = visitByCustomer("m3");
-  const steps = [
-    { done: world.absences.some((a) => a.cleanerId === "c1" && a.from === DEMO_TODAY), go: () => { go(DEMO_TODAY); setSelection({ kind: "cleaner", id: "c1" }); } },
-    { done: v1?.status === "tuurattu", go: () => v1 && openVisit(v1.id) },
-    { done: v2?.status === "tuurattu", go: () => v2 && openVisit(v2.id) },
-    { done: v3?.status === "siirretty", go: () => v3 && openVisit(v3.id) },
-    { done: state.messages.some((m) => m.status === "sent"), go: showMessages },
-  ];
-  const doneCount = steps.filter((s) => s.done).length;
-  const nextStep = steps.findIndex((s) => !s.done);
 
   const toastText = toast === "copied" ? t.copied : toast === "log" && state.log[0] ? t.log(state.log[0].ev) : "";
   const lastKind = toast === "log" ? state.log[0]?.ev.k : undefined;
   const toastTone = lastKind === "smsRetry" || lastKind === "declined" ? "warn" : lastKind === "smsGaveUp" ? "bad" : "good";
   const canUndo = toast === "log" && !!state.undo && lastKind !== "undone";
+  const showPreview = visit?.status === "avoin" || (!selection && flow.step === 3);
 
   return (
     <div className="app">
@@ -168,29 +156,7 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
         </div>
       </header>
 
-      <section className="guide glass" aria-label={t.guideTitle}>
-        <div className="guide-head">
-          <h2>{t.guideTitleParts[0]}<em className="hl">{t.guideTitleParts[1]}</em></h2>
-          <span className="guide-count">{doneCount === steps.length ? t.guideDone : t.guideProgress(doneCount, steps.length)}</span>
-          <button type="button" className="link" onClick={() => setGuideOpen(!guideOpen)} aria-expanded={guideOpen}>
-            {guideOpen ? t.guideHide : t.guideShow}
-          </button>
-        </div>
-        {guideOpen && (
-          <ol className="steps">
-            {steps.map((s, i) => {
-              const [pre, bold, post] = t.steps[i];
-              return (
-                <li key={i} className={s.done ? "done" : i === nextStep ? "next" : ""}>
-                  <span className="step-n">{s.done ? <Icon name="check" size={12} /> : i + 1}</span>
-                  <span className="step-text">{pre}{bold && <b>{bold}</b>}{post}</span>
-                  {!s.done && i === nextStep && <button type="button" className="link" onClick={s.go}>{t.show}</button>}
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </section>
+      <Stepper state={state} dispatch={dispatch} />
 
       <div className="daybar">
         <div className="daynav">
@@ -208,11 +174,6 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
             <span>{t.working(working, world.cleaners.length)}</span>
             {dayCost > 0 && <span title={t.costNote}>{t.dayCost(t.eur(dayCost))}</span>}
           </p>
-          {openToday.length > 1 && (
-            <button type="button" className="btn primary" title={t.autoFillHint} onClick={() => { dispatch({ type: "autoAssign", date }); setSelection(null); }}>
-              {t.autoFill}
-            </button>
-          )}
           <button type="button" className="btn secondary" onClick={downloadReport}>{t.report}</button>
         </div>
       </div>
@@ -226,7 +187,7 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
 
       <main className="grid">
         <section className="surface glass tl-card">
-          <Timeline world={world} date={date} selection={selection} onSelect={setSelection} preview={visit?.status === "avoin" ? preview : null} />
+          <Timeline world={world} date={date} selection={selection} onSelect={setSelection} preview={showPreview ? preview : null} />
           <p className="legend">
             <span><i className="sw s-kotisiivous" />{t.service("kotisiivous")}</span>
             <span><i className="sw s-ikkunanpesu" />{t.service("ikkunanpesu")}</span>
@@ -237,48 +198,17 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
 
         <aside className="surface glass side" ref={sideRef} aria-label={t.details}>
           {selection && (
-            <button type="button" className="link back" onClick={() => setSelection(null)}><Icon name="left" size={14} />{t.queue}</button>
+            <button type="button" className="link back" onClick={() => setSelection(null)}><Icon name="left" size={14} />{t.backToStep(flow.step)}</button>
           )}
-          <div key={selection ? selection.kind + selection.id : "queue"} className="swap">
+          <div key={selection ? selection.kind + selection.id : `step${flow.step}`} className="swap">
             {visit ? (
               <VisitPanel key={visit.id + visit.status} world={world} weights={state.weights} visit={visit} dispatch={dispatch}
                 onOpenCleaner={(id) => setSelection({ kind: "cleaner", id })} onShowMessages={showMessages} onPreview={setPreview} onOpenVisit={openVisit} />
             ) : cleaner ? (
               <CleanerPanel world={world} cleaner={cleaner} date={date} dispatch={dispatch} onOpenVisit={openVisit} />
             ) : (
-              <div className="panel">
-                <header className="p-head">
-                  <h2>{t.queue}</h2>
-                  <p className="p-when">{openAll.length ? t.queueSub(openAll.length) : t.queueNone}</p>
-                </header>
-                {openAll.length === 0 ? (
-                  <div className="empty">
-                    <div className="stats" aria-label={t.overview}>
-                      <div><b>{dayVisits.length}</b><span>{t.statVisits}</span></div>
-                      <div><b>{t.hrs(dayHours)}</b><span>{t.statHours}</span></div>
-                      <div><b>{working}/{world.cleaners.length}</b><span>{t.statWorking}</span></div>
-                    </div>
-                    <p>{t.allDone}</p>
-                    <p className="muted">{t.emptyHelp}</p>
-                    {!steps[0].done && date === DEMO_TODAY && <button type="button" className="btn primary" onClick={steps[0].go}>{t.startDemo}</button>}
-                  </div>
-                ) : (
-                  <ul className="vlist">
-                    {openAll.map((v) => {
-                      const c = world.customers.find((x) => x.id === v.customerId)!;
-                      const reg = world.cleaners.find((x) => x.id === c.regularCleanerId)!;
-                      return (
-                        <li key={v.id}>
-                          <button type="button" className="vrow" onClick={() => openVisit(v.id)}>
-                            <span className="vtime">{t.time(v.start)}<small>{t.date(v.date).split(" ")[0]}</small></span>
-                            <span className="vbody"><b>{c.name}</b><span className="muted">{c.district} · {t.regularOf(reg.name)}</span></span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
+              <StepPanel state={state} dispatch={dispatch} onPreview={setPreview} onOpenVisit={openVisit} onShowMessages={showMessages}
+                conn={conn} setConn={setConn} send={send} onCopied={() => setToast("copied")} onReport={downloadReport} />
             )}
           </div>
         </aside>
@@ -291,47 +221,8 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
             { value: "log", label: <>{t.logTab}{state.log.length > 0 && <span className="count n">{state.log.length}</span>}</> },
           ]} />
         </div>
-
         {tab === "msg" ? (
-          state.messages.length === 0 ? <p className="muted pad">{t.messagesEmpty}</p> : (
-            <>
-              <div className="msg-bar">
-                <div className="conn">
-                  <span className="conn-label">{t.connection}</span>
-                  <Segmented ariaLabel={t.connection} value={conn} onChange={setConn}
-                    options={[{ value: "ok", label: t.conn.ok }, { value: "flaky", label: t.conn.flaky, tone: "warn" }, { value: "down", label: t.conn.down, tone: "bad" }]} />
-                </div>
-                {sendable.length > 1 && <button type="button" className="btn secondary" onClick={() => sendable.forEach(send)}>{t.sendAll(sendable.length)}</button>}
-              </div>
-              {conn !== "ok" && <p className="hint conn-hint">{t.connHint}</p>}
-              <ul className="msgs">
-                {state.messages.map((m) => {
-                  const text = t.message(m.data);
-                  const busy = m.status === "sending";
-                  return (
-                    <li key={m.id} className={`msg st-${m.status}`} aria-busy={busy}>
-                      <div className="msg-head">
-                        <span className="msg-to">{m.data.customer}<span className="muted"> · {t.sms}</span></span>
-                        <span className={`msg-state ${m.status}`}>
-                          {m.status === "sending" && <span className="spinner" aria-hidden="true" />}
-                          {m.status === "draft" ? t.draft : m.status === "sending" ? t.sending(m.attempts) : m.status === "sent" ? t.sent : t.failed}
-                        </span>
-                      </div>
-                      <p className="bubble">{text}</p>
-                      {m.status !== "sent" && (
-                        <div className="actions">
-                          <button type="button" className="btn ghost" disabled={busy} onClick={() => { navigator.clipboard?.writeText(text); setToast("copied"); }}>{t.copy}</button>
-                          <button type="button" className={`btn ${m.status === "failed" ? "danger-outline" : "primary"}`} disabled={busy} onClick={() => send(m)}>
-                            {m.status === "failed" ? t.tryAgain : t.send}
-                          </button>
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          )
+          <Messages messages={state.messages} conn={conn} setConn={setConn} send={send} onCopied={() => setToast("copied")} emptyText={t.messagesEmpty} />
         ) : state.log.length === 0 ? <p className="muted pad">{t.logEmpty}</p> : (
           <ol className="log">{state.log.map((l) => <li key={l.id}><time>{l.at}</time><span>{t.log(l.ev)}</span></li>)}</ol>
         )}

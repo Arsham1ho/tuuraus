@@ -8,13 +8,15 @@ Selaimessa toimiva minidemo siivousyrityksen päivittäiseen työnjohtoon. Tehty
 
 ## Näin kokeilet (2 min)
 
-1. Klikkaa siivoojaa **Mikko Korhonen** ja valitse **Sairas ma 7.12.** Hänen kolme käyntiään muuttuvat avoimiksi.
-2. Avaa **Koivisto**: paras tuuraaja tuntee kodin ja asuu lähellä.
-3. Avaa **Rantanen**: ainoa vapaa tuuraaja ehtii vasta 45 min myöhässä, joten käynti merkitään asiakkaan vahvistettavaksi.
-4. Avaa **Lindholm** (ikkunanpesu, koira): sopivaa tuuraajaa ei ole, joten järjestelmä ehdottaa uutta aikaa.
-5. Katso **asiakasviestit** ja **tapahtumaloki**. **Palauta esimerkkidata** aloittaa alusta.
+Sovellus ohjaa viiden vaiheen läpi:
 
-Kokeile myös: **Täytä automaattisesti** (kaikki avoimet käynnit kerralla), **Asiakas vahvisti / ei hyväksy**, **Miten pisteet lasketaan?** (painojen säätö) sekä kielivalinta **FI / EN**.
+1. **Poissaolo:** valitse Mikko Korhonen ja paina **Merkitse sairaaksi**.
+2. **Käynnit:** näet kolme avautunutta käyntiä. Valitse **Käy läpi yksitellen** (tai **Täytä automaattisesti**).
+3. **Tuuraajat:** Koivistolle paras tuuraaja tuntee kodin; Rantasen tuuraaja ehtii vasta 45 min myöhässä, joten asiakas vahvistaa; Lindholmille ei löydy ketään, joten ehdotetaan uutta aikaa. Katkoviiva päivänäkymässä näyttää, mihin käynti siirtyisi.
+4. **Viestit:** lähetä asiakasviestit. Kokeile myös epävakaata yhteyttä.
+5. **Yhteenveto:** kuka hoitaa mitäkin, ajokulut ja vahvistusta odottavat käynnit.
+
+Jokaisen muutoksen voi kumota ilmoituksen **Kumoa**-painikkeesta. **Palauta esimerkkidata** aloittaa alusta, ja **FI / EN** vaihtaa kielen.
 
 ## Käynnistys
 
@@ -33,7 +35,9 @@ Vaatii Node.js 20 tai uudemman.
 
 Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän sairastuu aamulla, työvuorosuunnittelijan pitää nopeasti löytää jokaiselle hänen käynnilleen tuuraaja: jolla on vapaata aikaa ajomatkat huomioiden, oikea osaaminen (esim. ikkunanpesu) eikä allergiaa asiakkaan lemmikeille, ja mieluiten joka tuntee kodin ja on lähellä. Lisäksi asiakkaalle pitää ilmoittaa muutoksesta. Demo tekee haun, perustelee jokaisen ehdotuksen ja tekee asiakasviestin luonnoksen.
 
-**Työnkulku:** päivänäkymä → siivooja sairaaksi → avoimet käynnit → ehdotetut tuuraajat perusteluineen ja kartalla → valinta yhdellä klikkauksella tai kaikki kerralla automaattisesti → asiakasviestin luonnos → asiakkaan vahvistus → tapahtumaloki.
+**Työnkulku viitenä vaiheena:** 1 poissaolo → 2 käynnit → 3 tuuraajat → 4 asiakasviestit → 5 yhteenveto. Vaihepalkista voi palata mihin tahansa vaiheeseen, ja päivänäkymä pysyy koko ajan näkyvissä.
+
+**Yksityiskohtaisemmin:** päivänäkymä → siivooja sairaaksi → avoimet käynnit → ehdotetut tuuraajat perusteluineen ja kartalla → valinta yhdellä klikkauksella tai kaikki kerralla automaattisesti → asiakasviestin luonnos → asiakkaan vahvistus → tapahtumaloki.
 
 **Poikkeustilanteet:**
 - **Sopivaa tuuraajaa ei löydy:** järjestelmä ehdottaa uutta aikaa seuraaville arkipäiville klo 8–18, ohittaa viikonloput ja pyhäpäivät ja suosii vakiosiivoojaa.
@@ -61,7 +65,7 @@ Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän saira
 ## Testaus
 
 - **33 yksikkötestiä (Vitest)** säännöille, automaattiselle täytölle, painoille, kustannuksille, raportille, viestipalvelun uudelleenyrityksille ja käännöksille: poissa oleva ei saa ehdotusta, allergia estää, ikkunanpesu vain koulutetuille, ajomatka huomioidaan, viikkotunnit eivät ylity, ei päällekkäisyyksiä, kodin tunteva sijoittuu korkeammalle, 30 min raja, uusi aika ei osu viikonloppuun, pyhäpäivään tai klo 8–18 ulkopuolelle.
-- **7 selaintestiä (Playwright):** esikatselu, seuraava avoin käynti ja kumoaminen, koko työnkulku kaikkine poikkeuksineen, automaattinen täyttö ja asiakkaan vastaus, painojen säätö, viestien lähetys epävakaalla yhteydellä, raportin lataus, tilan säilyminen ja palautus sekä kielen vaihto.
+- **7 selaintestiä (Playwright):** koko viisivaiheinen työnkulku esikatseluineen ja kumoamisineen, koko työnkulku kaikkine poikkeuksineen, automaattinen täyttö ja asiakkaan vastaus, painojen säätö, viestien lähetys epävakaalla yhteydellä, raportin lataus, tilan säilyminen ja palautus sekä kielen vaihto.
 - **Käsin:** puhelimen ja tietokoneen näytöllä, näppäimistöllä, sivun päivitys.
 - Käytin tekoälytyökalua (Claude Code) koodin kirjoittamisen apuna. Määrittelin säännöt itse, luin koodin ja varmistin toiminnan testeillä sekä käymällä jokaisen näkymän läpi.
 
