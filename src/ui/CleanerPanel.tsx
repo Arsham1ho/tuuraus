@@ -50,7 +50,7 @@ export function CleanerPanel({ world, cleaner, date, dispatch, onOpenVisit }: Pr
               {t.sickTwo(t.date(date), t.date(tomorrow))}
             </button>
           </div>
-          <p className="hint">{t.sickHint}</p>
+
         </section>
       ) : (
         <section className="p-sec">
@@ -59,7 +59,7 @@ export function CleanerPanel({ world, cleaner, date, dispatch, onOpenVisit }: Pr
             <button type="button" className="btn primary" onClick={() => onOpenVisit(openMine[0].id)}>{t.findSubs(openMine.length)}</button>
           )}
           <button type="button" className="btn secondary" onClick={() => dispatch({ type: "undoSick", cleanerId: cleaner.id, date })}>{t.undo}</button>
-          <p className="hint">{t.undoHint}</p>
+
         </section>
       )}
 

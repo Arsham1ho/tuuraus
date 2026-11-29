@@ -1,3 +1,5 @@
+<img src="public/icon-192.png" width="72" alt="Tuuraus" />
+
 # Tuuraus – tuuraajan haku, kun siivooja sairastuu
 
 Selaimessa toimiva minidemo siivousyrityksen päivittäiseen työnjohtoon. Tehty Kotovan Software Developer Trainee -haun ennakkotehtävää varten. Kaikki nimet ja tiedot ovat kuvitteellisia, eikä demo ole yhteydessä oikeisiin järjestelmiin.

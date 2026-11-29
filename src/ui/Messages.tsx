@@ -21,13 +21,13 @@ export function Messages({ messages, conn, setConn, send, onCopied, emptyText }:
     <>
       <div className="msg-bar">
         <div className="conn">
-          <span className="conn-label">{t.connection}</span>
+          <span className="conn-label" title={t.connHint}>{t.connection}</span>
           <Segmented ariaLabel={t.connection} value={conn} onChange={setConn}
             options={[{ value: "ok", label: t.conn.ok }, { value: "flaky", label: t.conn.flaky, tone: "warn" }, { value: "down", label: t.conn.down, tone: "bad" }]} />
         </div>
         {sendable.length > 1 && <button type="button" className="btn secondary" onClick={() => sendable.forEach(send)}>{t.sendAll(sendable.length)}</button>}
       </div>
-      {conn !== "ok" && <p className="hint conn-hint">{t.connHint}</p>}
+
       <ul className="msgs">
         {messages.map((m) => {
           const text = t.message(m.data);

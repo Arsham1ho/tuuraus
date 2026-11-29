@@ -40,8 +40,7 @@ export function Stepper({ state, dispatch }: { state: State; dispatch: (a: Actio
   const done = stepsDone(state);
   const current = state.flow.step;
   return (
-    <nav className="stepper glass" aria-label={t.flowTitle.join("")}>
-      <h2 className="stepper-title">{t.flowTitle[0]}<em className="hl">{t.flowTitle[1]}</em></h2>
+    <nav className="stepper" aria-label={t.flowTitle.join("")}>
       <ol>
         {t.flowSteps.map((name, i) => {
           const n = (i + 1) as Step;
@@ -100,7 +99,7 @@ export function StepPanel(p: PanelProps) {
         <header className="p-head">
           <span className="status">{t.flowStepAria(2, t.flowSteps[1])}</span>
           <h2>{open.length ? t.s2Title(open.length) : t.s2AllDone}</h2>
-          {cleaner && open.length > 0 && <p className="p-when">{t.s2Lead(cleaner.name)}</p>}
+
         </header>
         <ul className="aff">
           {aff.map((v) => {
@@ -125,7 +124,6 @@ export function StepPanel(p: PanelProps) {
               </button>
             )}
             <button type="button" className={`btn ${open.length > 1 ? "secondary" : "primary"}`} onClick={() => go(3)}>{t.s2OneByOne}</button>
-            <p className="hint">{t.autoFillHint}</p>
           </div>
         ) : nav(1, { step: 4 })}
       </div>
@@ -151,7 +149,7 @@ export function StepPanel(p: PanelProps) {
             <div className="done-card">
               <span className="done-mark"><Icon name="check" size={20} /></span>
               <h2>{t.s3Done}</h2>
-              <p className="muted">{t.s3DoneLead}</p>
+
             </div>
             {nav(2, { step: 4 })}
           </>
@@ -168,7 +166,7 @@ export function StepPanel(p: PanelProps) {
         <header className="p-head">
           <span className="status">{t.flowStepAria(4, t.flowSteps[3])}</span>
           <h2>{allSent ? t.s4AllSent : t.s4Title}</h2>
-          {!allSent && <p className="p-when">{t.s4Lead}</p>}
+
         </header>
         <div className="flow-msgs">
           <Messages messages={msgs} conn={p.conn} setConn={p.setConn} send={p.send} onCopied={p.onCopied} emptyText={t.s4None} />
@@ -245,16 +243,19 @@ function StepOne({ state, dispatch }: PanelProps) {
       <header className="p-head">
         <span className="status">{t.flowStepAria(1, t.flowSteps[0])}</span>
         <h2>{t.s1Title}</h2>
-        <p className="p-when">{t.s1Lead}</p>
+
       </header>
       <div className="pick" role="radiogroup" aria-label={t.s1Title}>
         {world.cleaners.map((c) => {
           const absent = isAbsent(world, c.id, date);
-          const n = world.visits.filter((v) => v.cleanerId === c.id && v.date === date).length;
+          const day = world.visits.filter((v) => v.plannedCleanerId === c.id && v.originalDate === date);
           return (
             <button key={c.id} type="button" role="radio" aria-checked={pick === c.id} className="pick-row" onClick={() => setPick(c.id)}>
               <span className="radio" aria-hidden="true" />
-              <span className="vbody"><b>{c.name}</b><span className="muted">{c.homeDistrict} · {absent ? t.s1AlreadySick : t.s1Visits(n)}</span></span>
+              <span className="vbody"><b>{c.name}</b><span className="muted">{absent ? t.s1AlreadySick : t.s1Visits(day.length)}</span></span>
+              <span className="minibar" aria-hidden="true">
+                {day.map((v) => <i key={v.id} className={`s-${v.service}${absent ? " off" : ""}`} style={{ left: `${((v.originalStart - 480) / 600) * 100}%`, width: `${(v.durationMin / 600) * 100}%` }} />)}
+              </span>
             </button>
           );
         })}

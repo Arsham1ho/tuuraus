@@ -2,24 +2,24 @@ import { expect, test } from "@playwright/test";
 
 test("cleaner falls sick: substitute, late start and new time", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("Kaikilla käynneillä on siivooja")).toBeVisible();
+  await expect(page.getByTitle("Kaikilla käynneillä on siivooja")).toBeVisible();
 
   await page.getByRole("button", { name: /^Mikko Korhonen Kamppi/ }).click();
   await page.getByRole("button", { name: "Sairas ma 7.12.", exact: true }).click();
-  await expect(page.getByText("3 käyntiä ilman siivoojaa")).toBeVisible();
+  await expect(page.getByTitle("3 käyntiä ilman siivoojaa")).toBeVisible();
 
   // Best substitute knows the home
   await page.getByRole("button", { name: /^Koivisto/ }).click();
   const top = page.locator(".cand").first();
   await expect(top).toContainText("Satu Rinne");
-  await expect(top).toContainText("Tuntee kodin (3 käyntiä)");
+  await expect(top).toContainText("Tuntee kodin · 3");
   await top.getByRole("button", { name: "Valitse tuuraajaksi" }).click();
 
   // Only option starts 45 min late, so the customer must confirm
   await page.getByRole("button", { name: /^Rantanen/ }).click();
   await expect(page.locator(".cand").first()).toContainText("+45 min");
   await page.getByRole("button", { name: "Valitse tuuraajaksi" }).click();
-  await expect(page.getByText("1 odottaa asiakkaan vahvistusta")).toBeVisible();
+  await expect(page.getByTitle("1 odottaa asiakkaan vahvistusta")).toBeVisible();
 
   // A manual pick that breaks a rule is refused
   await page.getByRole("button", { name: /^Lindholm/ }).click();
@@ -31,7 +31,7 @@ test("cleaner falls sick: substitute, late start and new time", async ({ page })
   // Nobody can come: propose a new time with the regular cleaner
   await expect(page.getByText("ei sopivaa tuuraajaa")).toBeVisible();
   await page.getByRole("button", { name: "Ehdota tätä aikaa" }).first().click();
-  await expect(page.getByText("Kaikilla käynneillä on siivooja")).toBeVisible();
+  await expect(page.getByTitle("Kaikilla käynneillä on siivooja")).toBeVisible();
 
   // Three message drafts, newest first
   const msgs = page.locator(".msgs li");
@@ -44,20 +44,20 @@ test("state survives a refresh and reset restores the sample data", async ({ pag
   await page.getByRole("button", { name: /^Mikko Korhonen Kamppi/ }).click();
   await page.getByRole("button", { name: "Sairas ma 7.12.", exact: true }).click();
   await page.reload();
-  await expect(page.getByText("3 käyntiä ilman siivoojaa")).toBeVisible();
+  await expect(page.getByTitle("3 käyntiä ilman siivoojaa")).toBeVisible();
   page.on("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Palauta esimerkkidata" }).click();
-  await expect(page.getByText("Kaikilla käynneillä on siivooja")).toBeVisible();
+  await expect(page.getByTitle("Kaikilla käynneillä on siivooja")).toBeVisible();
 });
 
 test("English switch translates the UI, reasons and messages", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("tab", { name: "EN", exact: true }).click();
-  await expect(page.getByText("Every visit has a cleaner")).toBeVisible();
+  await expect(page.getByTitle("Every visit has a cleaner")).toBeVisible();
   await page.getByRole("button", { name: /^Mikko Korhonen Kamppi/ }).click();
   await page.getByRole("button", { name: "Sick Mon 7 Dec", exact: true }).click();
   await page.getByRole("button", { name: /^Koivisto/ }).click();
-  await expect(page.locator(".cand").first()).toContainText("Knows the home (3 visits)");
+  await expect(page.locator(".cand").first()).toContainText("Knows home · 3");
   await page.getByRole("button", { name: "Choose as substitute" }).first().click();
   await expect(page.locator(".msgs li").first()).toContainText("Your home will be cleaned by Satu");
   await page.reload();
@@ -69,13 +69,13 @@ test("auto-fill covers what it can and the customer can confirm or decline", asy
   await page.getByRole("button", { name: /^Mikko Korhonen Kamppi/ }).click();
   await page.getByRole("button", { name: "Sairas ma 7.12.", exact: true }).click();
   await page.getByRole("button", { name: "Täytä automaattisesti" }).first().click();
-  await expect(page.getByText("1 käynti ilman siivoojaa")).toBeVisible();
+  await expect(page.getByTitle("1 käynti ilman siivoojaa")).toBeVisible();
   await expect(page.locator(".msgs li")).toHaveCount(2);
 
   // Rantanen moved 45 min: the customer confirms
   await page.getByRole("button", { name: /^Rantanen/ }).click();
   await page.getByRole("button", { name: "Asiakas vahvisti" }).click();
-  await expect(page.getByText("odottaa asiakkaan vahvistusta")).toHaveCount(0);
+  await expect(page.getByTitle(/odottaa asiakkaan vahvistusta/)).toHaveCount(0);
 
   // Lindholm gets a new time, the customer says no: the visit is open again
   await page.getByRole("button", { name: /^Lindholm/ }).click();
@@ -83,7 +83,7 @@ test("auto-fill covers what it can and the customer can confirm or decline", asy
   await page.getByRole("button", { name: "Seuraava arkipäivä" }).click();
   await page.getByRole("button", { name: /^Lindholm/ }).click();
   await page.getByRole("button", { name: "Asiakas ei hyväksy" }).click();
-  await expect(page.getByText("1 käynti ilman siivoojaa")).toBeVisible();
+  await expect(page.getByTitle("1 käynti ilman siivoojaa")).toBeVisible();
 });
 
 test("scoring weights can be changed and reset", async ({ page }) => {
@@ -94,7 +94,7 @@ test("scoring weights can be changed and reset", async ({ page }) => {
   await page.getByText("Miten pisteet lasketaan?").click();
   const top = page.locator(".cand").first();
   await expect(top).toContainText("100");
-  await page.getByLabel(/Tuntee kodin/).fill("0");
+  await page.getByRole("slider", { name: /Tuntee kodin/ }).fill("0");
   await expect(top).not.toContainText("100");
   await page.getByRole("button", { name: "Palauta oletuspainot" }).click();
   await expect(top).toContainText("100");
@@ -105,9 +105,9 @@ test("sending retries on a flaky line, the cost shows, and the day report downlo
   await page.getByRole("button", { name: /^Mikko Korhonen Kamppi/ }).click();
   await page.getByRole("button", { name: "Sairas ma 7.12.", exact: true }).click();
   await page.getByRole("button", { name: /^Koivisto/ }).click();
-  await expect(page.locator(".cand").first()).toContainText(/Ajomatka 2,8 km · \d+ min · noin \d+,\d\d €/);
+  await expect(page.locator(".cand").first()).toContainText(/2,8 km · \d+ min\s*\d+,\d\d €/);
   await page.getByRole("button", { name: "Valitse tuuraajaksi" }).first().click();
-  await expect(page.getByText(/Tuurausten ajokulut noin \d+,\d\d €/)).toBeVisible();
+  await expect(page.locator(".kpi", { hasText: "ajokulut" })).toContainText(/\d+,\d\d €/);
 
   await page.getByRole("tab", { name: /Epävakaa/ }).click();
   const msg = page.locator(".msgs li").first();

@@ -9,6 +9,7 @@ import { useStore, type Message } from "./state/store";
 import { CleanerPanel } from "./ui/CleanerPanel";
 import { StepPanel, Stepper } from "./ui/Flow";
 import { Icon } from "./ui/Icon";
+import { Logo } from "./ui/Logo";
 import { Messages } from "./ui/Messages";
 import { Segmented } from "./ui/Segmented";
 import { Timeline, type Preview, type Selection } from "./ui/Timeline";
@@ -140,23 +141,23 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
   return (
     <div className="app">
       <header className="top glass">
-        <div className="brand">
+        <div className="brand" title={t.subtitle}>
+          <Logo size={30} />
           <h1>Tuuraus</h1>
-          <p>{t.subtitle}</p>
         </div>
+        <Stepper state={state} dispatch={dispatch} />
         <div className="top-actions">
           <Segmented ariaLabel="Kieli / Language" value={lang} onChange={setLang}
             options={[{ value: "fi", label: "FI" }, { value: "en", label: "EN" }]} />
           <button type="button" className="btn ghost icon-btn" onClick={toggleTheme} aria-label={theme === "dark" ? t.themeLight : t.themeDark} title={theme === "dark" ? t.themeLight : t.themeDark}>
             <Icon name={theme === "dark" ? "sun" : "moon"} size={17} />
           </button>
-          <button type="button" className="btn ghost" onClick={() => { if (confirm(t.resetConfirm)) { dispatch({ type: "reset" }); setSelection(null); } }}>
-            {t.reset}
+          <button type="button" className="btn ghost icon-btn" aria-label={t.reset} title={t.reset} onClick={() => { if (confirm(t.resetConfirm)) { dispatch({ type: "reset" }); setSelection(null); } }}>
+            <Icon name="reset" size={17} />
           </button>
         </div>
       </header>
 
-      <Stepper state={state} dispatch={dispatch} />
 
       <div className="daybar">
         <div className="daynav">
@@ -166,14 +167,14 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
           {date !== DEMO_TODAY && <button type="button" className="link" onClick={() => go(DEMO_TODAY)}>{t.toDemoDay}</button>}
         </div>
         <div className="day-actions">
-          <p className="status-line" role="status">
+          <ul className="kpis" role="status">
             {openToday.length > 0
-              ? <span className="s-bad">{t.openCount(openToday.length)}</span>
-              : <span className="s-ok">{t.allCovered}</span>}
-            {confirmPending > 0 && <span className="s-warn">{t.confirmPending(confirmPending)}</span>}
-            <span>{t.working(working, world.cleaners.length)}</span>
-            {dayCost > 0 && <span title={t.costNote}>{t.dayCost(t.eur(dayCost))}</span>}
-          </p>
+              ? <li className="kpi bad" title={t.openCount(openToday.length)}><b>{openToday.length}</b>{t.kpiOpen}</li>
+              : <li className="kpi ok" title={t.allCovered}><Icon name="check" size={14} />{t.kpiAllCovered}</li>}
+            {confirmPending > 0 && <li className="kpi warn" title={t.confirmPending(confirmPending)}><b>{confirmPending}</b>{t.kpiWaiting}</li>}
+            <li className="kpi" title={t.working(working, world.cleaners.length)}><b>{working}/{world.cleaners.length}</b>{t.kpiWorking}</li>
+            {dayCost > 0 && <li className="kpi" title={t.costNote}><b>{t.eur(dayCost)}</b>{t.kpiCost}</li>}
+          </ul>
           <button type="button" className="btn secondary" onClick={downloadReport}>{t.report}</button>
         </div>
       </div>
@@ -228,7 +229,7 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
         )}
       </section>
 
-      <footer>{t.footer}</footer>
+      <footer>{t.footerShort}</footer>
 
       <div className={`toast t-${toastTone}${toast ? " show" : ""}`} role="status" aria-live="polite">
         {toastText && <><Icon name={toastTone === "good" ? "checkCircle" : "alertCircle"} size={17} /><span>{toastText}</span></>}

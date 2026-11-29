@@ -22,6 +22,26 @@ function reasonTone(r: Reason): string {
   }
 }
 
+/** One reason as a compact chip; weekly hours as a tiny bar. Full sentences stay in the list's accessible label. */
+function ReasonChip({ r, tone }: { r: Reason; tone: string }) {
+  const t = useT();
+  const cls = `rchip${tone ? " r-" + tone : ""}`;
+  switch (r.code) {
+    case "knows": return <li className={cls}>{t.chipKnows(r.n)}</li>;
+    case "newHome": return <li className={cls}>{t.chipNew}</li>;
+    case "drive": return <><li className={cls}>{t.chipDrive(t.hrs(r.km), r.min)}</li><li className={cls}>{t.eur(r.eur)}</li></>;
+    case "startSame": return <li className={cls}>{t.chipStart(t.time(r.time))}</li>;
+    case "startSlide":
+    case "startConfirm": return <li className={cls}>{t.chipShift(t.time(r.time), `${r.shift > 0 ? "+" : ""}${r.shift}`)}</li>;
+    case "hours": return (
+      <li className="rchip hours" title={t.reason(r)}>
+        <span className="hbar"><span style={{ width: `${Math.min(100, (r.h / r.max) * 100)}%` }} /></span>{t.hrs(r.h)}/{t.hrs(r.max)} h
+      </li>
+    );
+    case "key": return <li className={cls}>{t.chipKey}</li>;
+  }
+}
+
 /** Sliders for the four soft scores. Related weights move together so one slider means one idea. */
 function WeightsEditor({ weights, onChange }: { weights: Weights; onChange: (w: Weights) => void }) {
   const t = useT();
@@ -95,13 +115,16 @@ export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onS
         {moved && <p className="was">{t.agreed(t.date(visit.originalDate), t.time(visit.originalStart))}</p>}
       </header>
 
-      <dl className="facts">
-        <div><dt>{t.service(visit.service)}</dt><dd>{c.district}</dd></div>
+      <ul className="tags" aria-label={t.details}>
+        <li className={`tag svc s-${visit.service}`}>{t.service(visit.service)}</li>
+        <li className="tag">{c.district}</li>
+        <li className="tag">{t.pkgOf(c.pkg)}</li>
+        {c.pets.map((p) => <li key={p} className="tag warn">{t.pet(p)}</li>)}
+        <li className="tag">{t.accessOf(c.access)}</li>
+      </ul>
+      <dl className="who-line">
         <div><dt>{t.regular}</dt><dd>{regular.name}</dd></div>
         {current && current.id !== regular.id && <div><dt>{t.doneBy}</dt><dd>{current.name}</dd></div>}
-        <div><dt>{t.pkg}</dt><dd>{t.pkgOf(c.pkg)}</dd></div>
-        <div><dt>{t.pets}</dt><dd>{c.pets.length ? c.pets.map(t.pet).join(", ") : t.noPets}</dd></div>
-        <div><dt>{t.access}</dt><dd>{t.accessOf(c.access)}</dd></div>
       </dl>
 
       {visit.needsCustomerConfirm && (
@@ -148,8 +171,8 @@ export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onS
                   {i === 0 && <span className="cand-best">{t.best}</span>}
                   <span className="score" aria-label={t.scoreLabel(k.score)}>{k.score} {t.pts}</span>
                 </div>
-                <ul className="reasons">
-                  {k.reasons.map((r) => <li key={r.code} className={reasonTone(r) ? `r-${reasonTone(r)}` : ""}>{t.reason(r)}</li>)}
+                <ul className="rchips" aria-label={k.reasons.map(t.reason).join(", ")}>
+                  {k.reasons.map((r) => <ReasonChip key={r.code} r={r} tone={reasonTone(r)} />)}
                 </ul>
                 <button type="button" className={`btn ${i === 0 ? "primary" : "secondary"}`}
                   onClick={() => dispatch({ type: "assign", visitId: visit.id, cleanerId: k.cleaner.id })}>
@@ -217,7 +240,6 @@ export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onS
                 </select>
                 <button type="submit" className="btn secondary" disabled={!override}>{t.checkPick}</button>
               </div>
-              <p className="hint">{t.rulesHint}</p>
             </form>
           </details>
         </div>
