@@ -243,3 +243,18 @@ describe("cost and report", () => {
     expect(lines[1]).toContain("Saarinen;Kallio");
   });
 });
+
+describe("undo", () => {
+  it("restores the plan before the last change, once", async () => {
+    const { reducer, initialState } = await import("../state/store");
+    let s = initialState();
+    s = reducer(s, { type: "markSick", cleanerId: "c1", from: DEMO_TODAY, to: DEMO_TODAY });
+    const m1 = s.world.visits.find((v) => v.customerId === "m1" && v.date === DEMO_TODAY)!;
+    s = reducer(s, { type: "assign", visitId: m1.id, cleanerId: "c2" });
+    expect(s.world.visits.find((v) => v.id === m1.id)!.cleanerId).toBe("c2");
+    s = reducer(s, { type: "undo" });
+    expect(s.world.visits.find((v) => v.id === m1.id)!.status).toBe("avoin");
+    expect(s.undo).toBeUndefined();
+    expect(s.log[0].ev).toEqual({ k: "undone" });
+  });
+});

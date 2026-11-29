@@ -19,7 +19,8 @@ export type LogEvent =
   | { k: "smsRetry"; customer: string; attempt: number; error: string }
   | { k: "smsSent"; customer: string; attempts: number }
   | { k: "smsDuplicate"; customer: string }
-  | { k: "smsGaveUp"; customer: string; attempts: number };
+  | { k: "smsGaveUp"; customer: string; attempts: number }
+  | { k: "undone" };
 
 export type ErrorEvent =
   | { k: "cannot"; cleaner: string; reason: RejectReason }
@@ -193,6 +194,15 @@ const fi = {
   no: "ei",
   dayCost: (e: string) => `Tuurausten ajokulut noin ${e}`,
   costNote: "Arvio: kilometrikorvaus 0,55 €/km ja ajoaika palkkana (15,54 €/h + sivukulut 30 %).",
+  undoAction: "Kumoa",
+  nextOpen: (n: string) => `Seuraava avoin käynti: ${n}`,
+  findSubs: (n: number) => `Etsi tuuraajat (${n})`,
+  overview: "Päivän tilanne",
+  statVisits: "käyntiä",
+  statHours: "työtuntia",
+  statWorking: "siivoojaa työssä",
+  startDemo: "Aloita: Mikko sairastuu",
+  previewHint: "Katkoviiva päivänäkymässä näyttää, mihin käynti siirtyisi.",
   themeLight: "Vaalea teema",
   themeDark: "Tumma teema",
 };
@@ -331,6 +341,15 @@ const en: Dict = {
   no: "no",
   dayCost: (e) => `Substitute driving about ${e}`,
   costNote: "Estimate: mileage €0.55/km plus driving time as wages (€15.54/h + 30% side costs).",
+  undoAction: "Undo",
+  nextOpen: (n) => `Next open visit: ${n}`,
+  findSubs: (n) => `Find substitutes (${n})`,
+  overview: "Today at a glance",
+  statVisits: "visits",
+  statHours: "work hours",
+  statWorking: "cleaners working",
+  startDemo: "Start: Mikko falls sick",
+  previewHint: "The dashed outline in the day view shows where the visit would go.",
   themeLight: "Light theme",
   themeDark: "Dark theme",
 };
@@ -397,6 +416,8 @@ export function makeT(lang: Lang) {
         return lang === "fi" ? `Viesti asiakkaalle ${e.customer} oli jo toimitettu, joten sitä ei lähetetty uudelleen.` : `Message to ${e.customer} was already delivered, so it was not sent again.`;
       case "smsGaveUp":
         return lang === "fi" ? `Viestiä asiakkaalle ${e.customer} ei saatu lähetettyä ${e.attempts} yrityksellä. Yritä myöhemmin uudelleen.` : `Message to ${e.customer} could not be sent in ${e.attempts} attempts. Try again later.`;
+      case "undone":
+        return lang === "fi" ? "Viimeisin muutos kumottiin." : "The last change was undone.";
       case "declined":
         return lang === "fi" ? `${e.customer} ei hyväksynyt muutosta. Käynti palasi avoimeksi.` : `${e.customer} declined the change. The visit is open again.`;
     }

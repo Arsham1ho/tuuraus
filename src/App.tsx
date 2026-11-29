@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DEMO_TODAY } from "./data/seed";
 import { dayReportCsv } from "./domain/report";
 import { isAbsent } from "./domain/substitutes";
@@ -9,7 +9,7 @@ import { useStore, type Message } from "./state/store";
 import { CleanerPanel } from "./ui/CleanerPanel";
 import { Icon } from "./ui/Icon";
 import { Segmented } from "./ui/Segmented";
-import { Timeline, type Selection } from "./ui/Timeline";
+import { Timeline, type Preview, type Selection } from "./ui/Timeline";
 import { VisitPanel } from "./ui/VisitPanel";
 
 const LANG_KEY = "tuuraus-lang";
@@ -46,12 +46,21 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
   const [guideOpen, setGuideOpen] = useState(true);
   const [toast, setToast] = useState<"log" | "copied" | null>(null);
   const [conn, setConn] = useState<Connection>(gateway.connection);
+  const [preview, setPreviewState] = useState<Preview | null>(null);
+  const setPreview = useCallback((p: Preview | null) => setPreviewState(p), []);
   const { world, date } = state;
   const sideRef = useRef<HTMLElement>(null);
   const activityRef = useRef<HTMLElement>(null);
   const lastLog = useRef(state.log[0]?.id ?? 0);
 
   useEffect(() => { gateway.connection = conn; }, [conn]);
+
+  // Esc closes the details and returns to the work queue.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelection(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // On narrow screens the panel is below the timeline: bring it into view when something is picked.
   useEffect(() => {
@@ -71,7 +80,7 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
   }, [state.log]);
   useEffect(() => {
     if (!toast) return;
-    const id = setTimeout(() => setToast(null), 4000);
+    const id = setTimeout(() => setToast(null), state.undo ? 6500 : 4000);
     return () => clearTimeout(id);
   }, [toast, state.log]);
 
@@ -80,6 +89,8 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
   const confirmPending = world.visits.filter((v) => v.needsCustomerConfirm).length;
   const working = world.cleaners.filter((c) => !isAbsent(world, c.id, date)).length;
   const unsent = state.messages.filter((m) => m.status !== "sent").length;
+  const dayVisits = world.visits.filter((v) => v.date === date);
+  const dayHours = dayVisits.reduce((sum, v) => sum + v.durationMin, 0) / 60;
   const sendable = state.messages.filter((m) => m.status === "draft" || m.status === "failed");
   const dayCost = world.visits
     .filter((v) => v.date === date && v.driveCost && v.cleanerId !== v.plannedCleanerId)
@@ -136,6 +147,7 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
   const toastText = toast === "copied" ? t.copied : toast === "log" && state.log[0] ? t.log(state.log[0].ev) : "";
   const lastKind = toast === "log" ? state.log[0]?.ev.k : undefined;
   const toastTone = lastKind === "smsRetry" || lastKind === "declined" ? "warn" : lastKind === "smsGaveUp" ? "bad" : "good";
+  const canUndo = toast === "log" && !!state.undo && lastKind !== "undone";
 
   return (
     <div className="app">
@@ -214,7 +226,7 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
 
       <main className="grid">
         <section className="surface glass tl-card">
-          <Timeline world={world} date={date} selection={selection} onSelect={setSelection} />
+          <Timeline world={world} date={date} selection={selection} onSelect={setSelection} preview={visit?.status === "avoin" ? preview : null} />
           <p className="legend">
             <span><i className="sw s-kotisiivous" />{t.service("kotisiivous")}</span>
             <span><i className="sw s-ikkunanpesu" />{t.service("ikkunanpesu")}</span>
@@ -230,7 +242,7 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
           <div key={selection ? selection.kind + selection.id : "queue"} className="swap">
             {visit ? (
               <VisitPanel key={visit.id + visit.status} world={world} weights={state.weights} visit={visit} dispatch={dispatch}
-                onOpenCleaner={(id) => setSelection({ kind: "cleaner", id })} onShowMessages={showMessages} />
+                onOpenCleaner={(id) => setSelection({ kind: "cleaner", id })} onShowMessages={showMessages} onPreview={setPreview} onOpenVisit={openVisit} />
             ) : cleaner ? (
               <CleanerPanel world={world} cleaner={cleaner} date={date} dispatch={dispatch} onOpenVisit={openVisit} />
             ) : (
@@ -241,8 +253,14 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
                 </header>
                 {openAll.length === 0 ? (
                   <div className="empty">
+                    <div className="stats" aria-label={t.overview}>
+                      <div><b>{dayVisits.length}</b><span>{t.statVisits}</span></div>
+                      <div><b>{t.hrs(dayHours)}</b><span>{t.statHours}</span></div>
+                      <div><b>{working}/{world.cleaners.length}</b><span>{t.statWorking}</span></div>
+                    </div>
                     <p>{t.allDone}</p>
                     <p className="muted">{t.emptyHelp}</p>
+                    {!steps[0].done && date === DEMO_TODAY && <button type="button" className="btn primary" onClick={steps[0].go}>{t.startDemo}</button>}
                   </div>
                 ) : (
                   <ul className="vlist">
@@ -323,6 +341,7 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
 
       <div className={`toast t-${toastTone}${toast ? " show" : ""}`} role="status" aria-live="polite">
         {toastText && <><Icon name={toastTone === "good" ? "checkCircle" : "alertCircle"} size={17} /><span>{toastText}</span></>}
+        {canUndo && <button type="button" className="toast-action" onClick={() => { dispatch({ type: "undo" }); setSelection(null); }}>{t.undoAction}</button>}
       </div>
     </div>
   );

@@ -20,6 +20,7 @@ export function CleanerPanel({ world, cleaner, date, dispatch, onOpenVisit }: Pr
   const hours = weekHours(world, cleaner.id, date);
   const tomorrow = nextWorkingDay(date);
   const load = Math.min(100, (hours / cleaner.maxWeeklyHours) * 100);
+  const openMine = planned.filter((v) => v.status === "avoin").sort((a, b) => a.start - b.start);
 
   return (
     <div className="panel">
@@ -54,6 +55,9 @@ export function CleanerPanel({ world, cleaner, date, dispatch, onOpenVisit }: Pr
       ) : (
         <section className="p-sec">
           <div className="note bad"><p>{t.sickNote(cleaner.name, t.date(date))}</p></div>
+          {openMine.length > 0 && (
+            <button type="button" className="btn primary" onClick={() => onOpenVisit(openMine[0].id)}>{t.findSubs(openMine.length)}</button>
+          )}
           <button type="button" className="btn secondary" onClick={() => dispatch({ type: "undoSick", cleanerId: cleaner.id, date })}>{t.undo}</button>
           <p className="hint">{t.undoHint}</p>
         </section>

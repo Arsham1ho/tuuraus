@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { nextFreeSlots } from "../domain/reschedule";
 import { WEIGHTS } from "../domain/rules";
-import { rankSubstitutes, type Reason } from "../domain/substitutes";
+import { rankSubstitutes, type Candidate, type Reason } from "../domain/substitutes";
 import type { Visit, Weights, World } from "../domain/types";
 import { useT } from "../i18n";
 import type { Action } from "../state/store";
+import { Icon } from "./Icon";
 import { MiniMap } from "./MiniMap";
+import type { Preview } from "./Timeline";
 
 const TONE = { suunniteltu: "neutral", avoin: "bad", tuurattu: "accent", siirretty: "accent" } as const;
 
@@ -52,9 +54,11 @@ interface Props {
   dispatch: (a: Action) => void;
   onOpenCleaner: (id: string) => void;
   onShowMessages: () => void;
+  onPreview: (p: Preview | null) => void;
+  onOpenVisit: (id: string) => void;
 }
 
-export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onShowMessages }: Props) {
+export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onShowMessages, onPreview, onOpenVisit }: Props) {
   const t = useT();
   const [showAll, setShowAll] = useState(false);
   const [override, setOverride] = useState("");
@@ -63,10 +67,22 @@ export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onS
   const current = world.cleaners.find((x) => x.id === visit.cleanerId);
   const isOpen = visit.status === "avoin";
   const moved = visit.start !== visit.originalStart || visit.date !== visit.originalDate;
+  const nextOpen = world.visits
+    .filter((v) => v.status === "avoin" && v.id !== visit.id)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start)[0];
+  const nextOpenName = nextOpen ? world.customers.find((x) => x.id === nextOpen.customerId)!.name : "";
 
   const ranking = isOpen ? rankSubstitutes(world, visit, visit.date, weights) : null;
   const slots = ranking && ranking.candidates.length === 0 ? nextFreeSlots(world, visit, 3, weights) : [];
   const shown = ranking ? (showAll ? ranking.candidates : ranking.candidates.slice(0, 3)) : [];
+  const top = ranking?.candidates[0];
+  const previewOf = (k: Candidate): Preview => ({ cleanerId: k.cleaner.id, start: k.start, durationMin: visit.durationMin, label: c.name });
+
+  // Show the best choice in the timeline straight away; hovering another candidate moves the preview.
+  useEffect(() => {
+    onPreview(top ? { cleanerId: top.cleaner.id, start: top.start, durationMin: visit.durationMin, label: c.name } : null);
+    return () => onPreview(null);
+  }, [top?.cleaner.id, top?.start, visit.id, visit.durationMin, c.name, onPreview]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="panel">
@@ -104,6 +120,12 @@ export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onS
         </div>
       )}
 
+      {visit.status !== "avoin" && visit.status !== "suunniteltu" && nextOpen && (
+        <button type="button" className="btn primary next-btn" onClick={() => onOpenVisit(nextOpen.id)}>
+          {t.nextOpen(nextOpenName)} <Icon name="right" size={16} />
+        </button>
+      )}
+
       {visit.status === "suunniteltu" && current && (
         <div className="note">
           <p>{t.plannedNote(current.name)}</p>
@@ -116,7 +138,9 @@ export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onS
           <h3>{t.suggested}</h3>
           <ol className="cands">
             {shown.map((k, i) => (
-              <li key={k.cleaner.id} className={`cand${i === 0 ? " top" : ""}`}>
+              <li key={k.cleaner.id} className={`cand${i === 0 ? " top" : ""}`}
+                onMouseEnter={() => onPreview(previewOf(k))} onFocus={() => onPreview(previewOf(k))}
+                onMouseLeave={() => top && onPreview(previewOf(top))}>
                 <div className="cand-head">
                   <span className="cand-name">{k.cleaner.name}</span>
                   {i === 0 && <span className="cand-best">{t.best}</span>}

@@ -29,6 +29,8 @@ export interface State {
   log: LogEntry[];
   error: ErrorEvent | null;
   weights: Weights;
+  /** The state before the last planning change, kept in memory only, for one-step undo. */
+  undo?: State;
 }
 
 export type Action =
@@ -42,6 +44,7 @@ export type Action =
   | { type: "msgUpdate"; id: string; status: Message["status"]; attempts: number; ev?: LogEvent }
   | { type: "setDate"; date: string }
   | { type: "clearError" }
+  | { type: "undo" }
   | { type: "reset" };
 
 const KEY = "tuuraus-demo-v3";
@@ -63,7 +66,23 @@ function replaceVisit(w: World, v: Visit): World {
   return { ...w, visits: w.visits.map((x) => (x.id === v.id ? v : x)) };
 }
 
+/** Planning changes can be undone once; sending messages and navigation cannot. */
+const UNDOABLE = new Set<Action["type"]>(["markSick", "undoSick", "assign", "reschedule", "autoAssign", "customerReply"]);
+
 export function reducer(s: State, a: Action): State {
+  if (a.type === "undo") {
+    if (!s.undo) return s;
+    const prev = s.undo;
+    return { ...prev, undo: undefined, date: prev.date, log: addLog(prev, { k: "undone" }) };
+  }
+  const next = apply(s, a);
+  if (next === s) return s;
+  if (UNDOABLE.has(a.type) && !next.error) return { ...next, undo: { ...s, undo: undefined } };
+  if (a.type === "msgUpdate" || a.type === "reset") return { ...next, undo: undefined };
+  return next;
+}
+
+function apply(s: State, a: Action): State {
   const w = s.world;
   switch (a.type) {
     case "markSick": {
@@ -181,6 +200,8 @@ export function reducer(s: State, a: Action): State {
       return { ...s, date: a.date, error: null };
     case "clearError":
       return { ...s, error: null };
+    case "undo":
+      return s; // handled in reducer()
     case "reset":
       return initialState();
   }
@@ -204,7 +225,7 @@ function load(): State {
 export function useStore() {
   const [state, dispatch] = useReducer(reducer, undefined, load);
   useEffect(() => {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    localStorage.setItem(KEY, JSON.stringify({ ...state, undo: undefined }));
   }, [state]);
   return [state, dispatch] as const;
 }

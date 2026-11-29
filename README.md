@@ -51,6 +51,7 @@ Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän saira
 - **Automaattinen täyttö käy vaikeimmat käynnit ensin** (vähiten mahdollisia tuuraajia), jotta helppo käynti ei vie ainoaa vaihtoehtoa vaikealta. Jokaisen valinnan jälkeen muut pisteytetään uudelleen.
 - **Painot ovat säädettävissä näkymästä**, ja järjestys päivittyy heti. Säännöt omistaa suunnittelija, ei koodi.
 - **Kartta piirretään demon omista koordinaateista** ilman karttapalvelua, joten tietoa ei lähde selaimesta.
+- **Käytettävyys:** valitun tuuraajan paikka näkyy päivänäkymässä katkoviivana ennen vahvistusta, jokaisen muutoksen voi kumota, ja seuraava avoin käynti on aina yhden klikkauksen päässä. Esc palaa työjonoon.
 - **Ulkoasu:** sama muotokieli kuin omassa PrettyGit-palvelussani (lämmin pohja, lasipinnat, pillerinapit), vaalea ja tumma teema, ja liike vain siellä, missä se selittää muutosta: tuurattu käynti liukuu avoimesta rivistä tuuraajan riville. Liike kytkeytyy pois, jos käyttöjärjestelmässä on valittu vähennetty liike.
 - **Integraatioharjoitus:** tekstiviestit kulkevat selaimessa toimivan simuloidun palvelun kautta. Epävakaalla yhteydellä lähetys yrittää uudelleen kasvavin välein, eikä samaa viestiä toimiteta kahdesti (idempotenssiavain).
 - **Kustannusarvio ja päiväraportti:** jokaisella ehdotuksella on ajokuluarvio, ja päivän tiedot saa CSV-tiedostona.
@@ -59,8 +60,8 @@ Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän saira
 
 ## Testaus
 
-- **32 yksikkötestiä (Vitest)** säännöille, automaattiselle täytölle, painoille, kustannuksille, raportille, viestipalvelun uudelleenyrityksille ja käännöksille: poissa oleva ei saa ehdotusta, allergia estää, ikkunanpesu vain koulutetuille, ajomatka huomioidaan, viikkotunnit eivät ylity, ei päällekkäisyyksiä, kodin tunteva sijoittuu korkeammalle, 30 min raja, uusi aika ei osu viikonloppuun, pyhäpäivään tai klo 8–18 ulkopuolelle.
-- **6 selaintestiä (Playwright):** koko työnkulku kaikkine poikkeuksineen, automaattinen täyttö ja asiakkaan vastaus, painojen säätö, viestien lähetys epävakaalla yhteydellä, raportin lataus, tilan säilyminen ja palautus sekä kielen vaihto.
+- **33 yksikkötestiä (Vitest)** säännöille, automaattiselle täytölle, painoille, kustannuksille, raportille, viestipalvelun uudelleenyrityksille ja käännöksille: poissa oleva ei saa ehdotusta, allergia estää, ikkunanpesu vain koulutetuille, ajomatka huomioidaan, viikkotunnit eivät ylity, ei päällekkäisyyksiä, kodin tunteva sijoittuu korkeammalle, 30 min raja, uusi aika ei osu viikonloppuun, pyhäpäivään tai klo 8–18 ulkopuolelle.
+- **7 selaintestiä (Playwright):** esikatselu, seuraava avoin käynti ja kumoaminen, koko työnkulku kaikkine poikkeuksineen, automaattinen täyttö ja asiakkaan vastaus, painojen säätö, viestien lähetys epävakaalla yhteydellä, raportin lataus, tilan säilyminen ja palautus sekä kielen vaihto.
 - **Käsin:** puhelimen ja tietokoneen näytöllä, näppäimistöllä, sivun päivitys.
 - Käytin tekoälytyökalua (Claude Code) koodin kirjoittamisen apuna. Määrittelin säännöt itse, luin koodin ja varmistin toiminnan testeillä sekä käymällä jokaisen näkymän läpi.
 

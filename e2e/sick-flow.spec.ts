@@ -120,3 +120,17 @@ test("sending retries on a flaky line, the cost shows, and the day report downlo
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Päiväraportti (CSV)" }).click()]);
   expect(download.suggestedFilename()).toBe("tuuraus-2026-12-07.csv");
 });
+
+test("preview, find substitutes, next open visit and undo", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Aloita: Mikko sairastuu" }).click();
+  await page.getByRole("button", { name: "Sairas ma 7.12.", exact: true }).click();
+  await page.getByRole("button", { name: "Etsi tuuraajat (3)" }).click();
+  await expect(page.locator(".tl-ghost")).toBeVisible();
+  await page.getByRole("button", { name: "Valitse tuuraajaksi" }).first().click();
+  await page.getByRole("button", { name: /Seuraava avoin käynti: Rantanen/ }).click();
+  await expect(page.locator(".p-head h2")).toHaveText("Rantanen");
+  await page.getByRole("button", { name: "Valitse tuuraajaksi" }).first().click();
+  await page.locator(".toast").getByRole("button", { name: "Kumoa" }).click();
+  await expect(page.getByText("2 käyntiä ilman siivoojaa")).toBeVisible();
+});

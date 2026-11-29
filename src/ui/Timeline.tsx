@@ -6,6 +6,14 @@ import { useT, type T } from "../i18n";
 
 export type Selection = { kind: "visit"; id: string } | { kind: "cleaner"; id: string } | null;
 
+/** Where a candidate substitute would place the open visit, drawn as a dashed outline. */
+export interface Preview {
+  cleanerId: string;
+  start: number;
+  durationMin: number;
+  label: string;
+}
+
 const SPAN = RULES.dayEnd - RULES.dayStart;
 const HOURS = Array.from({ length: SPAN / 60 + 1 }, (_, i) => RULES.dayStart / 60 + i);
 
@@ -14,6 +22,7 @@ interface Props {
   date: string;
   selection: Selection;
   onSelect: (s: Selection) => void;
+  preview?: Preview | null;
 }
 
 function statusLabel(v: Visit, t: T): string | null {
@@ -73,7 +82,7 @@ function useSlideAnimation(date: string) {
   return { root, bind };
 }
 
-export function Timeline({ world, date, selection, onSelect }: Props) {
+export function Timeline({ world, date, selection, onSelect, preview }: Props) {
   const t = useT();
   const { root, bind } = useSlideAnimation(date);
   const day = world.visits.filter((v) => v.date === date);
@@ -124,8 +133,9 @@ export function Timeline({ world, date, selection, onSelect }: Props) {
         {world.cleaners.map((c) => {
           const absent = isAbsent(world, c.id, date);
           const active = selection?.kind === "cleaner" && selection.id === c.id;
+          const ghost = preview && preview.cleanerId === c.id ? preview : null;
           return (
-            <div key={c.id} className={`tl-row${absent ? " absent" : ""}`}>
+            <div key={c.id} className={`tl-row${absent ? " absent" : ""}${ghost ? " previewing" : ""}`}>
               <div className="tl-label">
                 <button type="button" className="who-btn" onClick={() => onSelect({ kind: "cleaner", id: c.id })} aria-pressed={active} aria-label={c.name}>
                   <span className="who"><Name full={c.name} /></span>
@@ -135,6 +145,13 @@ export function Timeline({ world, date, selection, onSelect }: Props) {
               <div className="tl-track">
                 {absent && <span className="absent-fill" />}
                 {day.filter((v) => v.cleanerId === c.id).map(block)}
+                {ghost && (
+                  <div key={`ghost-${ghost.start}`} className="tl-ghost" aria-hidden="true"
+                    style={{ left: pct(ghost.start), width: `${(ghost.durationMin / SPAN) * 100}%` }}>
+                    <span className="b-name">{ghost.label}</span>
+                    <span className="b-meta">{t.time(ghost.start)}–{t.time(ghost.start + ghost.durationMin)}</span>
+                  </div>
+                )}
               </div>
             </div>
           );
