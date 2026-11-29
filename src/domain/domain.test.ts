@@ -1,0 +1,177 @@
+import { describe, expect, it } from "vitest";
+import { buildWorld, DEMO_TODAY } from "../data/seed";
+import { travelMin } from "./distance";
+import { nextFreeSlots } from "./reschedule";
+import { RULES } from "./rules";
+import { evaluate, rankSubstitutes, startOptions } from "./substitutes";
+import { fmtDate, fmtTime, isWorkingDay, nextWorkingDay, toMin, weekStart } from "./time";
+import type { Cleaner, Visit, World } from "./types";
+
+const sick = (w: World, cleanerId: string, from = DEMO_TODAY, to = from) =>
+  w.absences.push({ cleanerId, from, to, reason: "sairas" });
+const visitOf = (w: World, customerId: string, date = DEMO_TODAY): Visit => {
+  const v = w.visits.find((x) => x.customerId === customerId && x.date === date);
+  if (!v) throw new Error("no visit");
+  return { ...v, cleanerId: null };
+};
+const cleaner = (w: World, id: string): Cleaner => w.cleaners.find((c) => c.id === id)!;
+
+describe("time", () => {
+  it("formats Finnish times and dates", () => {
+    expect(toMin("09:30")).toBe(570);
+    expect(fmtTime(570)).toBe("9.30");
+    expect(fmtDate("2026-12-07")).toBe("ma 7.12.");
+  });
+  it("skips weekends and holidays", () => {
+    expect(isWorkingDay("2026-12-05")).toBe(false); // Saturday
+    expect(isWorkingDay("2026-12-24")).toBe(false); // Christmas Eve
+    expect(nextWorkingDay("2026-12-23")).toBe("2026-12-28");
+    expect(weekStart("2026-12-10")).toBe("2026-12-07");
+  });
+});
+
+describe("distance", () => {
+  it("never estimates less than the minimum transfer time", () => {
+    const p = { lat: 60.17, lng: 24.94 };
+    expect(travelMin(p, p)).toBe(RULES.minTravelMin);
+  });
+});
+
+describe("start options", () => {
+  it("tries the agreed time first and stays inside 08-18", () => {
+    const opts = startOptions(toMin("08:15"), 120);
+    expect(opts[0]).toBe(toMin("08:15"));
+    expect(Math.min(...opts)).toBeGreaterThanOrEqual(RULES.dayStart);
+    expect(Math.max(...opts) + 120).toBeLessThanOrEqual(RULES.dayEnd);
+  });
+});
+
+describe("hard rules", () => {
+  it("never suggests an absent cleaner", () => {
+    const w = buildWorld();
+    sick(w, "c1");
+    const r = rankSubstitutes(w, visitOf(w, "m1"));
+    expect(r.candidates.map((c) => c.cleaner.id)).not.toContain("c1");
+    expect(r.rejected.find((x) => x.cleaner.id === "c1")?.reason).toMatch(/Poissa/);
+  });
+
+  it("never sends a cleaner allergic to cats into a home with a cat", () => {
+    const w = buildWorld();
+    const e = evaluate(w, visitOf(w, "m2"), cleaner(w, "c3"));
+    expect(e.ok).toBe(false);
+    if (!e.ok) expect(e.reason).toBe("Allergia: kissa");
+  });
+
+  it("gives window washing only to trained cleaners", () => {
+    const w = buildWorld();
+    const e = evaluate(w, visitOf(w, "m3"), cleaner(w, "c2"));
+    expect(e.ok).toBe(false);
+    if (!e.ok) expect(e.reason).toMatch(/ikkunanpesu/);
+  });
+
+  it("counts driving time between visits", () => {
+    const w = buildWorld();
+    // Tero ends at Arabianranta 13.00; Töölö is about 12 min away, so 12.30 is impossible.
+    const e = evaluate(w, visitOf(w, "m2"), cleaner(w, "c4"));
+    expect(e.ok).toBe(true);
+    if (e.ok) expect(e.start).toBeGreaterThanOrEqual(toMin("13:00") + 10);
+  });
+
+  it("refuses a cleaner whose weekly hours would go over the limit", () => {
+    const w = buildWorld();
+    const c = { ...cleaner(w, "c2"), maxWeeklyHours: 25 };
+    w.cleaners = w.cleaners.map((x) => (x.id === "c2" ? c : x));
+    const e = evaluate(w, visitOf(w, "m1"), c);
+    expect(e.ok).toBe(false);
+    if (!e.ok) expect(e.reason).toMatch(/Viikkotunnit täynnä/);
+  });
+
+  it("never double-books a cleaner", () => {
+    const w = buildWorld();
+    sick(w, "c1");
+    for (const id of ["m1", "m2"]) {
+      const v = visitOf(w, id);
+      for (const c of rankSubstitutes(w, v).candidates) {
+        const others = w.visits.filter((o) => o.cleanerId === c.cleaner.id && o.date === v.date);
+        for (const o of others) {
+          const overlap = o.start < c.start + v.durationMin && o.start + o.durationMin > c.start;
+          expect(overlap).toBe(false);
+        }
+      }
+    }
+  });
+});
+
+describe("ranking", () => {
+  it("puts the cleaner who knows the home and lives near first", () => {
+    const w = buildWorld();
+    sick(w, "c1");
+    const r = rankSubstitutes(w, visitOf(w, "m1"));
+    expect(r.candidates[0].cleaner.id).toBe("c2");
+    expect(r.candidates[0].reasons[0]).toBe("Tuntee kodin (3 käyntiä)");
+  });
+
+  it("ranks a cleaner who knows the home above an equal stranger", () => {
+    const w = buildWorld();
+    const v = visitOf(w, "m1");
+    const before = evaluate(w, v, cleaner(w, "c2"));
+    w.history.m1.c2 = 0;
+    const after = evaluate(w, v, cleaner(w, "c2"));
+    expect(before.ok && after.ok && before.score > after.score).toBe(true);
+  });
+});
+
+describe("30-minute slide rule", () => {
+  it("asks the customer when the start moves more than 30 minutes", () => {
+    const w = buildWorld();
+    sick(w, "c1");
+    const [only] = rankSubstitutes(w, visitOf(w, "m2")).candidates;
+    expect(only.cleaner.id).toBe("c4");
+    expect(only.shift).toBe(45);
+    expect(only.needsCustomerConfirm).toBe(true);
+  });
+
+  it("does not ask when the move stays within 30 minutes", () => {
+    const w = buildWorld();
+    sick(w, "c1");
+    const marjut = rankSubstitutes(w, visitOf(w, "m1")).candidates.find((c) => c.cleaner.id === "c8")!;
+    expect(Math.abs(marjut.shift)).toBeLessThanOrEqual(30);
+    expect(marjut.needsCustomerConfirm).toBe(false);
+  });
+});
+
+describe("no substitute: propose a new time", () => {
+  it("finds nobody for the window washing on Monday", () => {
+    const w = buildWorld();
+    sick(w, "c1");
+    expect(rankSubstitutes(w, visitOf(w, "m3")).candidates).toHaveLength(0);
+  });
+
+  it("prefers the regular cleaner on the next working days", () => {
+    const w = buildWorld();
+    sick(w, "c1");
+    const slots = nextFreeSlots(w, visitOf(w, "m3"));
+    expect(slots).toHaveLength(3);
+    expect(slots[0]).toMatchObject({ date: "2026-12-08", cleanerId: "c1", isRegular: true });
+  });
+
+  it("uses another trained cleaner when the regular one is still sick", () => {
+    const w = buildWorld();
+    sick(w, "c1", DEMO_TODAY, "2026-12-08");
+    const [first] = nextFreeSlots(w, visitOf(w, "m3"));
+    expect(first.date).toBe("2026-12-08");
+    expect(first.cleanerId).toBe("c7"); // Jussi: trained, no dog allergy
+  });
+
+  it("never proposes weekends, holidays or times outside 08-18", () => {
+    const w = buildWorld();
+    sick(w, "c1", DEMO_TODAY, "2026-12-31");
+    const v = { ...visitOf(w, "m3"), date: "2026-12-23" };
+    for (const s of nextFreeSlots(w, v, 3)) {
+      expect(isWorkingDay(s.date)).toBe(true);
+      expect(s.date).not.toBe("2026-12-24");
+      expect(s.start).toBeGreaterThanOrEqual(RULES.dayStart);
+      expect(s.start + v.durationMin).toBeLessThanOrEqual(RULES.dayEnd);
+    }
+  });
+});

@@ -1,0 +1,72 @@
+# Tuuraus – tuuraajan haku, kun siivooja sairastuu
+
+Selaimessa toimiva minidemo siivousyrityksen päivittäiseen työnjohtoon. Tehty Kotovan Software Developer Trainee -haun ennakkotehtävää varten. Kaikki nimet ja tiedot ovat kuvitteellisia, eikä demo ole yhteydessä oikeisiin järjestelmiin.
+
+**Demo:** _linkki lisätään_
+
+## Näin kokeilet (2 min)
+
+1. Klikkaa siivoojaa **Mikko Korhonen** ja valitse **Sairas ma 7.12.** Hänen kolme käyntiään muuttuvat avoimiksi.
+2. Avaa **Koivisto**: paras tuuraaja tuntee kodin ja asuu lähellä.
+3. Avaa **Rantanen**: ainoa vapaa tuuraaja ehtii vasta 45 min myöhässä, joten käynti merkitään asiakkaan vahvistettavaksi.
+4. Avaa **Lindholm** (ikkunanpesu, koira): sopivaa tuuraajaa ei ole, joten järjestelmä ehdottaa uutta aikaa.
+5. Katso **asiakasviestit** ja **tapahtumaloki**. **Palauta esimerkkidata** aloittaa alusta.
+
+## Käynnistys
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # yksikkötestit (Vitest)
+npx playwright install chromium   # kerran
+npm run e2e        # selaintestit (Playwright)
+npm run build      # tuotantoversio kansioon dist/
+```
+
+Vaatii Node.js 20 tai uudemman.
+
+## Ratkaistu ongelma
+
+Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän sairastuu aamulla, työvuorosuunnittelijan pitää nopeasti löytää jokaiselle hänen käynnilleen tuuraaja: jolla on vapaata aikaa ajomatkat huomioiden, oikea osaaminen (esim. ikkunanpesu) eikä allergiaa asiakkaan lemmikeille, ja mieluiten joka tuntee kodin ja on lähellä. Lisäksi asiakkaalle pitää ilmoittaa muutoksesta. Demo tekee haun, perustelee jokaisen ehdotuksen ja tekee asiakasviestin luonnoksen.
+
+**Työnkulku:** päivänäkymä → siivooja sairaaksi → avoimet käynnit → ehdotetut tuuraajat perusteluineen → valinta yhdellä klikkauksella → asiakasviestin luonnos → tapahtumaloki.
+
+**Poikkeustilanteet:**
+- **Sopivaa tuuraajaa ei löydy:** järjestelmä ehdottaa uutta aikaa seuraaville arkipäiville klo 8–18, ohittaa viikonloput ja pyhäpäivät ja suosii vakiosiivoojaa.
+- **Aloitus siirtyy yli 30 min:** käynti merkitään asiakkaan vahvistettavaksi, ja viesti pyytää vahvistamaan ajan ja oven avauksen.
+- **Käsin valittu siivooja ei sovi:** säännöt tarkistetaan myös tallennettaessa, ja syy näytetään (esim. "Allergia: koira").
+- **Siivooja paraneekin:** sairausmerkinnän voi perua; avoimet käynnit palaavat hänelle, jo tuuratut pysyvät tuuraajalla.
+
+## Tärkeimmät valinnat
+
+- **Kovat säännöt suodattavat, pehmeät pisteet järjestävät.** Kovat: poissaolo, osaaminen, allergia, viikkotunnit, vapaa aika ajomatkoineen, avaimen nouto. Pehmeät: tuntee kodin, lyhyt ajomatka, aloitus ennallaan, tasainen tuntikuorma. Painot ovat yhdessä tiedostossa (`src/domain/rules.ts`), koska ne ovat liiketoimintapäätös, joka sovittaisiin suunnittelijan kanssa.
+- **Säännöt julkisten sopimusehtojen mukaan:** työaika arkisin 8–18, ei pyhäpäiviä, aloitusajassa 30 min liukuma.
+- **Liiketoimintalogiikka erillään käyttöliittymästä** puhtaina TypeScript-funktioina (`src/domain/`). Ne voi testata ilman käyttöliittymää ja siirtää sellaisenaan palvelimelle.
+- **React + TypeScript + Vite**, ei taustajärjestelmää eikä kirjautumista: esimerkkidata syntyy selaimessa, tila tallentuu selaimen muistiin ja palautusnappi aloittaa alusta. Arvioija pääsee kokeilemaan heti.
+- **Ajomatka arvioidaan** linnuntienä × 1,3, keskinopeus 30 km/h, vähintään 10 min siirtymä.
+
+## Testaus
+
+- **18 yksikkötestiä (Vitest)** säännöille: poissa oleva ei saa ehdotusta, allergia estää, ikkunanpesu vain koulutetuille, ajomatka huomioidaan, viikkotunnit eivät ylity, ei päällekkäisyyksiä, kodin tunteva sijoittuu korkeammalle, 30 min raja, uusi aika ei osu viikonloppuun, pyhäpäivään tai klo 8–18 ulkopuolelle.
+- **2 selaintestiä (Playwright):** koko työnkulku kaikkine poikkeuksineen sekä tilan säilyminen ja palautus.
+- **Käsin:** puhelimen ja tietokoneen näytöllä, näppäimistöllä, sivun päivitys.
+- Käytin tekoälytyökalua (Claude Code) koodin kirjoittamisen apuna. Määrittelin säännöt itse, luin koodin ja varmistin toiminnan testeillä sekä käymällä jokaisen näkymän läpi.
+
+## Keskeneräistä ja seuraavaksi
+
+- Oikea reititys ajomatkoille (nyt arvio linnuntiestä).
+- Asiakkaan sairastapaus sekä 14 päivän peruutussääntö laskutukseen.
+- Kirjautuminen ja roolit, oikea tietokanta ja integraatio toiminnanohjausjärjestelmän kalentereihin.
+- Viestien oikea lähetys (nyt luonnos, jonka voi kopioida).
+- Lomat ja useamman päivän poissaolot suunnitellusti etukäteen, ei vain sairastumiset.
+- Painojen säätö näkymästä yhdessä suunnittelijan kanssa.
+
+## Rakenne
+
+```
+src/domain/   säännöt: types, rules, time, distance, substitutes, reschedule, messages (+ testit)
+src/data/     kuvitteellinen esimerkkidata
+src/state/    sovelluksen tila, toiminnot ja tapahtumaloki
+src/ui/       päivänäkymä, käynnin ja siivoojan paneelit
+e2e/          Playwright-testit
+```
