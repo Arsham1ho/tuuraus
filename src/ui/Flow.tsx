@@ -218,6 +218,12 @@ export function StepPanel(p: PanelProps) {
           );
         })}
       </ul>
+      {state.log.length > 0 && (
+        <details className="disclosure">
+          <summary>{t.logTab} ({state.log.length})</summary>
+          <ol className="log">{state.log.map((l) => <li key={l.id}><time>{l.at}</time><span>{t.log(l.ev)}</span></li>)}</ol>
+        </details>
+      )}
       <div className="flow-nav">
         <button type="button" className="btn ghost" onClick={() => go(4)}><Icon name="left" size={16} />{t.back}</button>
         <div className="row-end">

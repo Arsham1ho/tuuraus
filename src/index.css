@@ -650,3 +650,10 @@ footer { color: var(--muted); font-size: var(--fs-xs); text-align: center; paddi
   .top { flex-wrap: wrap; border-radius: var(--r-lg); }
   .stepper { order: 3; flex-basis: 100%; }
 }
+
+/* runner-up candidates as single rows */
+.cand-row { display: flex; align-items: center; gap: var(--s3); padding: 8px 8px 8px var(--s4); border-radius: var(--r-md); background: var(--well); }
+.cand-row .cand-name { flex: 1; font-size: var(--fs-md); }
+.cand-row .score { margin-left: 0; }
+.disclosure .minimap { margin-bottom: var(--s4); }
+.disclosure .log { padding-bottom: var(--s4); }

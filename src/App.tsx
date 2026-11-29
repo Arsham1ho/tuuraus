@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEMO_TODAY } from "./data/seed";
 import { dayReportCsv } from "./domain/report";
-import { isAbsent } from "./domain/substitutes";
 import { nextWorkingDay, prevWorkingDay } from "./domain/time";
 import { I18nProvider, useT, type Lang } from "./i18n";
 import { gateway, sendWithRetry, type Connection } from "./integrations/sms";
@@ -10,7 +9,6 @@ import { CleanerPanel } from "./ui/CleanerPanel";
 import { StepPanel, Stepper } from "./ui/Flow";
 import { Icon } from "./ui/Icon";
 import { Logo } from "./ui/Logo";
-import { Messages } from "./ui/Messages";
 import { Segmented } from "./ui/Segmented";
 import { Timeline, type Preview, type Selection } from "./ui/Timeline";
 import { VisitPanel } from "./ui/VisitPanel";
@@ -45,14 +43,12 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
   const t = useT();
   const [state, dispatch] = useStore();
   const [selection, setSelection] = useState<Selection>(null);
-  const [tab, setTab] = useState<"msg" | "log">("msg");
   const [toast, setToast] = useState<"log" | "copied" | null>(null);
   const [conn, setConn] = useState<Connection>(gateway.connection);
   const [preview, setPreviewState] = useState<Preview | null>(null);
   const setPreview = useCallback((p: Preview | null) => setPreviewState(p), []);
   const { world, date, flow } = state;
   const sideRef = useRef<HTMLElement>(null);
-  const activityRef = useRef<HTMLElement>(null);
   const lastLog = useRef(state.log[0]?.id ?? 0);
 
   useEffect(() => { gateway.connection = conn; }, [conn]);
@@ -91,11 +87,6 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
 
   const openToday = world.visits.filter((v) => v.date === date && v.status === "avoin");
   const confirmPending = world.visits.filter((v) => v.needsCustomerConfirm).length;
-  const working = world.cleaners.filter((c) => !isAbsent(world, c.id, date)).length;
-  const unsent = state.messages.filter((m) => m.status !== "sent").length;
-  const dayCost = world.visits
-    .filter((v) => v.date === date && v.driveCost && v.cleanerId !== v.plannedCleanerId)
-    .reduce((sum, v) => sum + v.driveCost!.eur, 0);
 
   // Sends through the fake gateway with retries. Every attempt and the result go to the log.
   const send = async (m: Message) => {
@@ -130,7 +121,7 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
     if (v && v.date !== date) dispatch({ type: "setDate", date: v.date });
     setSelection({ kind: "visit", id });
   };
-  const showMessages = () => { setTab("msg"); activityRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  const showMessages = () => { setSelection(null); dispatch({ type: "flowGo", step: 4 }); };
 
   const toastText = toast === "copied" ? t.copied : toast === "log" && state.log[0] ? t.log(state.log[0].ev) : "";
   const lastKind = toast === "log" ? state.log[0]?.ev.k : undefined;
@@ -172,10 +163,7 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
               ? <li className="kpi bad" title={t.openCount(openToday.length)}><b>{openToday.length}</b>{t.kpiOpen}</li>
               : <li className="kpi ok" title={t.allCovered}><Icon name="check" size={14} />{t.kpiAllCovered}</li>}
             {confirmPending > 0 && <li className="kpi warn" title={t.confirmPending(confirmPending)}><b>{confirmPending}</b>{t.kpiWaiting}</li>}
-            <li className="kpi" title={t.working(working, world.cleaners.length)}><b>{working}/{world.cleaners.length}</b>{t.kpiWorking}</li>
-            {dayCost > 0 && <li className="kpi" title={t.costNote}><b>{t.eur(dayCost)}</b>{t.kpiCost}</li>}
           </ul>
-          <button type="button" className="btn secondary" onClick={downloadReport}>{t.report}</button>
         </div>
       </div>
 
@@ -189,12 +177,6 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
       <main className="grid">
         <section className="surface glass tl-card">
           <Timeline world={world} date={date} selection={selection} onSelect={setSelection} preview={showPreview ? preview : null} />
-          <p className="legend">
-            <span><i className="sw s-kotisiivous" />{t.service("kotisiivous")}</span>
-            <span><i className="sw s-ikkunanpesu" />{t.service("ikkunanpesu")}</span>
-            <span><i className="sw s-muuttosiivous" />{t.service("muuttosiivous")}</span>
-            <span><i className="sw open" />{t.noCleaner}</span>
-          </p>
         </section>
 
         <aside className="surface glass side" ref={sideRef} aria-label={t.details}>
@@ -214,20 +196,6 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
           </div>
         </aside>
       </main>
-
-      <section className="surface glass activity" ref={activityRef}>
-        <div className="activity-head">
-          <Segmented ariaLabel={t.tabsLabel} value={tab} onChange={setTab} options={[
-            { value: "msg", label: <>{t.messages}{unsent > 0 && <span className="count">{unsent}</span>}</> },
-            { value: "log", label: <>{t.logTab}{state.log.length > 0 && <span className="count n">{state.log.length}</span>}</> },
-          ]} />
-        </div>
-        {tab === "msg" ? (
-          <Messages messages={state.messages} conn={conn} setConn={setConn} send={send} onCopied={() => setToast("copied")} emptyText={t.messagesEmpty} />
-        ) : state.log.length === 0 ? <p className="muted pad">{t.logEmpty}</p> : (
-          <ol className="log">{state.log.map((l) => <li key={l.id}><time>{l.at}</time><span>{t.log(l.ev)}</span></li>)}</ol>
-        )}
-      </section>
 
       <footer>{t.footerShort}</footer>
 

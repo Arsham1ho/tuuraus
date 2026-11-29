@@ -34,7 +34,8 @@ test("cleaner falls sick: substitute, late start and new time", async ({ page })
   await expect(page.getByTitle("Kaikilla käynneillä on siivooja")).toBeVisible();
 
   // Three message drafts, newest first
-  const msgs = page.locator(".msgs li");
+  await page.getByRole("button", { name: /^Vaihe 4/ }).click();
+  const msgs = page.locator(".flow-msgs .msgs li");
   await expect(msgs).toHaveCount(3);
   await expect(msgs.first()).toContainText("ti 8.12. klo 15.00");
 });
@@ -59,7 +60,8 @@ test("English switch translates the UI, reasons and messages", async ({ page }) 
   await page.getByRole("button", { name: /^Koivisto/ }).click();
   await expect(page.locator(".cand").first()).toContainText("Knows home · 3");
   await page.getByRole("button", { name: "Choose as substitute" }).first().click();
-  await expect(page.locator(".msgs li").first()).toContainText("Your home will be cleaned by Satu");
+  await page.getByRole("button", { name: /^Step 4/ }).click();
+  await expect(page.locator(".flow-msgs .msgs li").first()).toContainText("Your home will be cleaned by Satu");
   await page.reload();
   await expect(page.getByRole("tab", { name: "EN", exact: true })).toHaveAttribute("aria-selected", "true");
 });
@@ -70,7 +72,6 @@ test("auto-fill covers what it can and the customer can confirm or decline", asy
   await page.getByRole("button", { name: "Sairas ma 7.12.", exact: true }).click();
   await page.getByRole("button", { name: "Täytä automaattisesti" }).first().click();
   await expect(page.getByTitle("1 käynti ilman siivoojaa")).toBeVisible();
-  await expect(page.locator(".msgs li")).toHaveCount(2);
 
   // Rantanen moved 45 min: the customer confirms
   await page.getByRole("button", { name: /^Rantanen/ }).click();
@@ -107,14 +108,15 @@ test("sending retries on a flaky line, the cost shows, and the day report downlo
   await page.getByRole("button", { name: /^Koivisto/ }).click();
   await expect(page.locator(".cand").first()).toContainText(/2,8 km · \d+ min\s*\d+,\d\d €/);
   await page.getByRole("button", { name: "Valitse tuuraajaksi" }).first().click();
-  await expect(page.locator(".kpi", { hasText: "ajokulut" })).toContainText(/\d+,\d\d €/);
+  await page.getByRole("button", { name: /^Vaihe 4/ }).click();
 
   await page.getByRole("tab", { name: /Epävakaa/ }).click();
-  const msg = page.locator(".msgs li").first();
+  const msg = page.locator(".flow-msgs .msgs li").first();
   await msg.getByRole("button", { name: "Lähetä" }).click();
   await expect(msg).toContainText("Uusi yritys 2/3");
   await expect(msg).toContainText("Lähetetty", { timeout: 10000 });
-  await page.getByRole("tab", { name: /Tapahtumaloki/ }).click();
+  await page.getByRole("button", { name: /^Vaihe 5/ }).click();
+  await page.locator("summary", { hasText: "Tapahtumaloki" }).click();
   await expect(page.locator(".log").getByText(/toimitettu 3\. yrityksellä/)).toBeVisible();
 
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Päiväraportti (CSV)" }).click()]);

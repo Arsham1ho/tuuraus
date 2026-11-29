@@ -162,7 +162,16 @@ export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onS
         <section className="p-sec">
           <h3>{t.suggested}</h3>
           <ol className="cands">
-            {shown.map((k, i) => (
+            {shown.map((k, i) => i > 0 ? (
+              <li key={k.cleaner.id} className="cand-row"
+                onMouseEnter={() => onPreview(previewOf(k))} onFocus={() => onPreview(previewOf(k))}
+                onMouseLeave={() => top && onPreview(previewOf(top))}>
+                <span className="cand-name">{k.cleaner.name}</span>
+                <span className="score">{k.score} {t.pts}</span>
+                <button type="button" className="btn secondary sm" aria-label={`${t.choose}: ${k.cleaner.name}`}
+                  onClick={() => dispatch({ type: "assign", visitId: visit.id, cleanerId: k.cleaner.id })}>{t.chooseShort}</button>
+              </li>
+            ) : (
               <li key={k.cleaner.id} className={`cand${i === 0 ? " top" : ""}`}
                 onMouseEnter={() => onPreview(previewOf(k))} onFocus={() => onPreview(previewOf(k))}
                 onMouseLeave={() => top && onPreview(previewOf(top))}>
@@ -186,7 +195,6 @@ export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onS
               {showAll ? t.showTop : t.showAll(ranking.candidates.length)}
             </button>
           )}
-          <MiniMap customer={c.location} district={c.district} candidates={ranking.candidates.slice(0, 3)} />
         </section>
       )}
 
@@ -217,6 +225,12 @@ export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onS
 
       {ranking && (
         <div className="more">
+          {ranking.candidates.length > 0 && (
+            <details className="disclosure">
+              <summary>{t.showMap}</summary>
+              <MiniMap customer={c.location} district={c.district} candidates={ranking.candidates.slice(0, 3)} />
+            </details>
+          )}
           {ranking.rejected.length > 0 && (
             <details className="disclosure">
               <summary>{t.whyNot} ({ranking.rejected.length})</summary>
