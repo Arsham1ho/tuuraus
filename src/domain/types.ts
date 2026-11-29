@@ -45,6 +45,14 @@ export interface Visit {
   service: ServiceType;
   status: VisitStatus;
   needsCustomerConfirm: boolean;
+  /** Estimated driving cost of the substitute, saved when one is chosen. */
+  driveCost?: DriveCost;
+}
+
+export interface DriveCost {
+  km: number;
+  min: number;
+  eur: number;
 }
 
 export interface Absence {

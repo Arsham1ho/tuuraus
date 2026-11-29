@@ -1,13 +1,13 @@
-import { roadKm, travelMin } from "./distance";
+import { driveCost, travelMin } from "./distance";
 import { RULES, WEIGHTS } from "./rules";
 import { addDays, inRange, weekStart } from "./time";
-import type { Cleaner, Customer, Pet, Point, ServiceType, Visit, Weights, World } from "./types";
+import type { Cleaner, Customer, DriveCost, Pet, Point, ServiceType, Visit, Weights, World } from "./types";
 
 /** Why a cleaner fits. Codes, not text, so the UI can show them in any language. */
 export type Reason =
   | { code: "knows"; n: number }
   | { code: "newHome" }
-  | { code: "drive"; km: number }
+  | { code: "drive"; km: number; min: number; eur: number }
   | { code: "startSame"; time: number }
   | { code: "startSlide"; time: number; shift: number }
   | { code: "startConfirm"; time: number; shift: number }
@@ -28,6 +28,7 @@ export interface Candidate {
   start: number;
   shift: number; // minutes, + later, - earlier
   km: number; // drive from the previous place
+  cost: DriveCost; // estimated cost of that drive
   from: Point; // where the cleaner drives from
   knows: number; // earlier visits in this home
   weekHours: number; // already planned this week
@@ -126,7 +127,8 @@ export function evaluate(world: World, visit: Visit, cleaner: Cleaner, date = vi
   if (!slot) return reject({ code: "noTime" });
 
   const shift = slot.start - visit.start;
-  const km = roadKm(slot.from, customer.location);
+  const cost = driveCost(slot.from, customer.location);
+  const km = cost.km;
   const knows = world.history[customer.id]?.[cleaner.id] ?? 0;
   const needsCustomerConfirm = Math.abs(shift) > RULES.slideMin;
 
@@ -141,7 +143,7 @@ export function evaluate(world: World, visit: Visit, cleaner: Cleaner, date = vi
   }
 
   score += Math.max(0, w.shortDriveMax * (1 - km / w.shortDriveZeroKm));
-  reasons.push({ code: "drive", km });
+  reasons.push({ code: "drive", km, min: cost.min, eur: cost.eur });
 
   if (shift === 0) {
     score += w.startUnchanged;
@@ -159,7 +161,7 @@ export function evaluate(world: World, visit: Visit, cleaner: Cleaner, date = vi
   if (customer.access === "avain toimistolla") reasons.push({ code: "key" });
 
   return {
-    ok: true, cleaner, start: slot.start, shift, km, from: slot.from, knows, weekHours: hours,
+    ok: true, cleaner, start: slot.start, shift, km, cost, from: slot.from, knows, weekHours: hours,
     score: Math.round(score), reasons, needsCustomerConfirm,
   };
 }

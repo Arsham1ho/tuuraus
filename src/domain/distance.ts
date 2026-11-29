@@ -1,5 +1,5 @@
 import { RULES } from "./rules";
-import type { Point } from "./types";
+import type { DriveCost, Point } from "./types";
 
 /** Straight-line distance in km (haversine). */
 export function straightKm(a: Point, b: Point): number {
@@ -20,4 +20,12 @@ export function roadKm(a: Point, b: Point): number {
 export function travelMin(a: Point, b: Point): number {
   const min = Math.round((roadKm(a, b) / RULES.avgSpeedKmh) * 60);
   return Math.max(RULES.minTravelMin, min);
+}
+
+/** Estimated cost of one drive: kilometre allowance plus paid driving time with employer side costs. */
+export function driveCost(a: Point, b: Point): DriveCost {
+  const km = roadKm(a, b);
+  const min = travelMin(a, b);
+  const eur = km * RULES.mileageEurPerKm + (min / 60) * RULES.wageEurPerHour * RULES.sideCostFactor;
+  return { km, min, eur: Math.round(eur * 100) / 100 };
 }

@@ -1,40 +1,57 @@
 import { useEffect, useRef, useState } from "react";
 import { DEMO_TODAY } from "./data/seed";
+import { dayReportCsv } from "./domain/report";
 import { isAbsent } from "./domain/substitutes";
 import { nextWorkingDay, prevWorkingDay } from "./domain/time";
 import { I18nProvider, useT, type Lang } from "./i18n";
-import { useStore } from "./state/store";
+import { gateway, sendWithRetry, type Connection } from "./integrations/sms";
+import { useStore, type Message } from "./state/store";
 import { CleanerPanel } from "./ui/CleanerPanel";
-import { Avatar, Icon } from "./ui/Icon";
+import { Icon } from "./ui/Icon";
+import { Segmented } from "./ui/Segmented";
 import { Timeline, type Selection } from "./ui/Timeline";
 import { VisitPanel } from "./ui/VisitPanel";
 
 const LANG_KEY = "tuuraus-lang";
+const THEME_KEY = "tuuraus-theme";
+type Theme = "light" | "dark";
 
 export default function App() {
   const [lang, setLang] = useState<Lang>(() => (localStorage.getItem(LANG_KEY) === "en" ? "en" : "fi"));
+  const [theme, setTheme] = useState<Theme>(() => (document.documentElement.dataset.theme === "dark" ? "dark" : "light"));
   useEffect(() => {
     localStorage.setItem(LANG_KEY, lang);
     document.documentElement.lang = lang;
   }, [lang]);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    localStorage.setItem(THEME_KEY, next);
+    setTheme(next);
+  };
   return (
     <I18nProvider lang={lang}>
-      <Planner lang={lang} setLang={setLang} />
+      <Planner lang={lang} setLang={setLang} theme={theme} toggleTheme={toggleTheme} />
     </I18nProvider>
   );
 }
 
-function Planner({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
+function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (l: Lang) => void; theme: Theme; toggleTheme: () => void }) {
   const t = useT();
   const [state, dispatch] = useStore();
   const [selection, setSelection] = useState<Selection>(null);
   const [tab, setTab] = useState<"msg" | "log">("msg");
   const [guideOpen, setGuideOpen] = useState(true);
   const [toast, setToast] = useState<"log" | "copied" | null>(null);
+  const [conn, setConn] = useState<Connection>(gateway.connection);
   const { world, date } = state;
   const sideRef = useRef<HTMLElement>(null);
   const activityRef = useRef<HTMLElement>(null);
   const lastLog = useRef(state.log[0]?.id ?? 0);
+
+  useEffect(() => { gateway.connection = conn; }, [conn]);
 
   // On narrow screens the panel is below the timeline: bring it into view when something is picked.
   useEffect(() => {
@@ -60,9 +77,37 @@ function Planner({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) 
 
   const openAll = world.visits.filter((v) => v.status === "avoin").sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
   const openToday = openAll.filter((v) => v.date === date);
-  const unsent = state.messages.filter((m) => !m.sent).length;
   const confirmPending = world.visits.filter((v) => v.needsCustomerConfirm).length;
   const working = world.cleaners.filter((c) => !isAbsent(world, c.id, date)).length;
+  const unsent = state.messages.filter((m) => m.status !== "sent").length;
+  const sendable = state.messages.filter((m) => m.status === "draft" || m.status === "failed");
+  const dayCost = world.visits
+    .filter((v) => v.date === date && v.driveCost && v.cleanerId !== v.plannedCleanerId)
+    .reduce((sum, v) => sum + v.driveCost!.eur, 0);
+
+  // Sends through the fake gateway with retries. Every attempt and the result go to the log.
+  const send = async (m: Message) => {
+    const customer = m.data.customer;
+    dispatch({ type: "msgUpdate", id: m.id, status: "sending", attempts: 1 });
+    const r = await sendWithRetry(gateway, m.id, {
+      onAttempt: (n, res) => {
+        if (!res.ok && n < 3) dispatch({ type: "msgUpdate", id: m.id, status: "sending", attempts: n + 1, ev: { k: "smsRetry", customer, attempt: n, error: res.error ?? "?" } });
+      },
+    });
+    if (r.ok) dispatch({ type: "msgUpdate", id: m.id, status: "sent", attempts: r.attempts, ev: r.duplicate ? { k: "smsDuplicate", customer } : { k: "smsSent", customer, attempts: r.attempts } });
+    else dispatch({ type: "msgUpdate", id: m.id, status: "failed", attempts: r.attempts, ev: { k: "smsGaveUp", customer, attempts: r.attempts } });
+  };
+
+  const downloadReport = () => {
+    const csv = dayReportCsv(world, date, {
+      headers: t.reportHeaders, status: (x) => t.status[x as keyof typeof t.status], service: t.service,
+      time: t.time, date: t.date, yes: t.yes, no: t.no,
+    }, lang === "fi" ? "," : ".");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = `tuuraus-${date}.csv`; a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const visit = selection?.kind === "visit" ? world.visits.find((v) => v.id === selection.id) : undefined;
   const cleaner = selection?.kind === "cleaner" ? world.cleaners.find((c) => c.id === selection.id) : undefined;
@@ -83,43 +128,40 @@ function Planner({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) 
     { done: v1?.status === "tuurattu", go: () => v1 && openVisit(v1.id) },
     { done: v2?.status === "tuurattu", go: () => v2 && openVisit(v2.id) },
     { done: v3?.status === "siirretty", go: () => v3 && openVisit(v3.id) },
-    { done: state.messages.some((m) => m.sent), go: showMessages },
+    { done: state.messages.some((m) => m.status === "sent"), go: showMessages },
   ];
   const doneCount = steps.filter((s) => s.done).length;
   const nextStep = steps.findIndex((s) => !s.done);
+
   const toastText = toast === "copied" ? t.copied : toast === "log" && state.log[0] ? t.log(state.log[0].ev) : "";
+  const lastKind = toast === "log" ? state.log[0]?.ev.k : undefined;
+  const toastTone = lastKind === "smsRetry" || lastKind === "declined" ? "warn" : lastKind === "smsGaveUp" ? "bad" : "good";
 
   return (
     <div className="app">
-      <header className="top">
+      <header className="top glass">
         <div className="brand">
-          <span className="logo" aria-hidden="true"><Icon name="calendar" size={18} /></span>
-          <div>
-            <h1>Tuuraus</h1>
-            <p>{t.subtitle}</p>
-          </div>
-          <span className="demo-tag">{t.demo}</span>
+          <h1>Tuuraus</h1>
+          <p>{t.subtitle}</p>
         </div>
         <div className="top-actions">
-          <div className="lang" role="group" aria-label="Kieli / Language">
-            <button type="button" aria-pressed={lang === "fi"} onClick={() => setLang("fi")} lang="fi">FI</button>
-            <button type="button" aria-pressed={lang === "en"} onClick={() => setLang("en")} lang="en">EN</button>
-          </div>
+          <Segmented ariaLabel="Kieli / Language" value={lang} onChange={setLang}
+            options={[{ value: "fi", label: "FI" }, { value: "en", label: "EN" }]} />
+          <button type="button" className="btn ghost icon-btn" onClick={toggleTheme} aria-label={theme === "dark" ? t.themeLight : t.themeDark} title={theme === "dark" ? t.themeLight : t.themeDark}>
+            <Icon name={theme === "dark" ? "sun" : "moon"} size={17} />
+          </button>
           <button type="button" className="btn ghost" onClick={() => { if (confirm(t.resetConfirm)) { dispatch({ type: "reset" }); setSelection(null); } }}>
-            <Icon name="reset" size={16} />{t.reset}
+            {t.reset}
           </button>
         </div>
       </header>
 
-      <section className={`guide${guideOpen ? "" : " closed"}`} aria-label={t.guideTitle}>
+      <section className="guide glass" aria-label={t.guideTitle}>
         <div className="guide-head">
-          <div>
-            <h2>{t.guideTitle}</h2>
-            <p>{doneCount === steps.length ? t.guideDone : t.guideProgress(doneCount, steps.length)}</p>
-          </div>
-          <div className="guide-progress" aria-hidden="true"><span style={{ width: `${(doneCount / steps.length) * 100}%` }} /></div>
-          <button type="button" className="btn ghost icon-btn" onClick={() => setGuideOpen(!guideOpen)} aria-expanded={guideOpen} aria-label={guideOpen ? t.guideHide : t.guideShow}>
-            <Icon name={guideOpen ? "x" : "list"} size={16} />
+          <h2>{t.guideTitleParts[0]}<em className="hl">{t.guideTitleParts[1]}</em></h2>
+          <span className="guide-count">{doneCount === steps.length ? t.guideDone : t.guideProgress(doneCount, steps.length)}</span>
+          <button type="button" className="link" onClick={() => setGuideOpen(!guideOpen)} aria-expanded={guideOpen}>
+            {guideOpen ? t.guideHide : t.guideShow}
           </button>
         </div>
         {guideOpen && (
@@ -128,7 +170,7 @@ function Planner({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) 
               const [pre, bold, post] = t.steps[i];
               return (
                 <li key={i} className={s.done ? "done" : i === nextStep ? "next" : ""}>
-                  <span className="step-dot">{s.done ? <Icon name="check" size={13} /> : i + 1}</span>
+                  <span className="step-n">{s.done ? <Icon name="check" size={12} /> : i + 1}</span>
                   <span className="step-text">{pre}{bold && <b>{bold}</b>}{post}</span>
                   {!s.done && i === nextStep && <button type="button" className="link" onClick={s.go}>{t.show}</button>}
                 </li>
@@ -145,30 +187,33 @@ function Planner({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) 
           <button type="button" className="btn ghost icon-btn" onClick={() => go(nextWorkingDay(date))} aria-label={t.nextDay}><Icon name="right" size={18} /></button>
           {date !== DEMO_TODAY && <button type="button" className="link" onClick={() => go(DEMO_TODAY)}>{t.toDemoDay}</button>}
         </div>
-        <div className="summary" role="status">
-          {openToday.length > 0
-            ? <span className="pill bad"><Icon name="alert" size={14} />{t.openCount(openToday.length)}</span>
-            : <span className="pill ok"><Icon name="check" size={14} />{t.allCovered}</span>}
-          {confirmPending > 0 && <span className="pill warn"><Icon name="clock" size={14} />{t.confirmPending(confirmPending)}</span>}
-          <span className="pill quiet"><Icon name="user" size={14} />{t.working(working, world.cleaners.length)}</span>
+        <div className="day-actions">
+          <p className="status-line" role="status">
+            {openToday.length > 0
+              ? <span className="s-bad">{t.openCount(openToday.length)}</span>
+              : <span className="s-ok">{t.allCovered}</span>}
+            {confirmPending > 0 && <span className="s-warn">{t.confirmPending(confirmPending)}</span>}
+            <span>{t.working(working, world.cleaners.length)}</span>
+            {dayCost > 0 && <span title={t.costNote}>{t.dayCost(t.eur(dayCost))}</span>}
+          </p>
           {openToday.length > 1 && (
-            <button type="button" className="btn primary sm" title={t.autoFillHint} onClick={() => { dispatch({ type: "autoAssign", date }); setSelection(null); }}>
+            <button type="button" className="btn primary" title={t.autoFillHint} onClick={() => { dispatch({ type: "autoAssign", date }); setSelection(null); }}>
               {t.autoFill}
             </button>
           )}
+          <button type="button" className="btn secondary" onClick={downloadReport}>{t.report}</button>
         </div>
       </div>
 
       {state.error && (
         <div className="alert" role="alert">
-          <Icon name="alert" size={18} />
           <span>{t.error(state.error)}</span>
           <button type="button" className="btn ghost icon-btn" aria-label={t.dismiss} onClick={() => dispatch({ type: "clearError" })}><Icon name="x" size={16} /></button>
         </div>
       )}
 
       <main className="grid">
-        <section className="surface tl-card">
+        <section className="surface glass tl-card">
           <Timeline world={world} date={date} selection={selection} onSelect={setSelection} />
           <p className="legend">
             <span><i className="sw s-kotisiivous" />{t.service("kotisiivous")}</span>
@@ -178,86 +223,96 @@ function Planner({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) 
           </p>
         </section>
 
-        <aside className="surface side" ref={sideRef} aria-label={t.details}>
+        <aside className="surface glass side" ref={sideRef} aria-label={t.details}>
           {selection && (
             <button type="button" className="link back" onClick={() => setSelection(null)}><Icon name="left" size={14} />{t.queue}</button>
           )}
-          {visit ? (
-            <VisitPanel key={visit.id + visit.status} world={world} weights={state.weights} visit={visit} dispatch={dispatch}
-              onOpenCleaner={(id) => setSelection({ kind: "cleaner", id })} onShowMessages={showMessages} />
-          ) : cleaner ? (
-            <CleanerPanel key={cleaner.id} world={world} cleaner={cleaner} date={date} dispatch={dispatch} onOpenVisit={openVisit} />
-          ) : (
-            <div className="panel">
-              <header className="p-head">
-                <h2>{t.queue}</h2>
-                <p className="p-sub">{openAll.length ? t.queueSub(openAll.length) : t.queueNone}</p>
-              </header>
-              {openToday.length > 1 && (
-                <div className="autofill">
-                  <button type="button" className="btn primary block-btn" onClick={() => dispatch({ type: "autoAssign", date })}>{t.autoFill}</button>
-                  <p className="hint">{t.autoFillHint}</p>
-                </div>
-              )}
-              {openAll.length === 0 ? (
-                <div className="empty">
-                  <span className="empty-icon"><Icon name="check" size={20} /></span>
-                  <p>{t.allDone}</p>
-                  <p className="muted">{t.emptyHelp}</p>
-                </div>
-              ) : (
-                <ul className="vlist">
-                  {openAll.map((v) => {
-                    const c = world.customers.find((x) => x.id === v.customerId)!;
-                    const reg = world.cleaners.find((x) => x.id === c.regularCleanerId)!;
-                    return (
-                      <li key={v.id}>
-                        <button type="button" className="vrow" onClick={() => openVisit(v.id)}>
-                          <span className="vtime">{t.time(v.start)}<small>{t.date(v.date).split(" ")[0]}</small></span>
-                          <span className="vbody"><b>{c.name}</b><span className="muted">{c.district} · {t.regularOf(reg.name)}</span></span>
-                          <Icon name="right" size={16} className="chev" />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          )}
+          <div key={selection ? selection.kind + selection.id : "queue"} className="swap">
+            {visit ? (
+              <VisitPanel key={visit.id + visit.status} world={world} weights={state.weights} visit={visit} dispatch={dispatch}
+                onOpenCleaner={(id) => setSelection({ kind: "cleaner", id })} onShowMessages={showMessages} />
+            ) : cleaner ? (
+              <CleanerPanel world={world} cleaner={cleaner} date={date} dispatch={dispatch} onOpenVisit={openVisit} />
+            ) : (
+              <div className="panel">
+                <header className="p-head">
+                  <h2>{t.queue}</h2>
+                  <p className="p-when">{openAll.length ? t.queueSub(openAll.length) : t.queueNone}</p>
+                </header>
+                {openAll.length === 0 ? (
+                  <div className="empty">
+                    <p>{t.allDone}</p>
+                    <p className="muted">{t.emptyHelp}</p>
+                  </div>
+                ) : (
+                  <ul className="vlist">
+                    {openAll.map((v) => {
+                      const c = world.customers.find((x) => x.id === v.customerId)!;
+                      const reg = world.cleaners.find((x) => x.id === c.regularCleanerId)!;
+                      return (
+                        <li key={v.id}>
+                          <button type="button" className="vrow" onClick={() => openVisit(v.id)}>
+                            <span className="vtime">{t.time(v.start)}<small>{t.date(v.date).split(" ")[0]}</small></span>
+                            <span className="vbody"><b>{c.name}</b><span className="muted">{c.district} · {t.regularOf(reg.name)}</span></span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
         </aside>
       </main>
 
-      <section className="surface activity" ref={activityRef}>
-        <div className="tabs" role="tablist" aria-label={t.tabsLabel}>
-          <button type="button" role="tab" aria-selected={tab === "msg"} className={tab === "msg" ? "on" : ""} onClick={() => setTab("msg")}>
-            <Icon name="message" size={16} />{t.messages}{unsent > 0 && <span className="count">{unsent}</span>}
-          </button>
-          <button type="button" role="tab" aria-selected={tab === "log"} className={tab === "log" ? "on" : ""} onClick={() => setTab("log")}>
-            <Icon name="list" size={16} />{t.logTab}{state.log.length > 0 && <span className="count n">{state.log.length}</span>}
-          </button>
+      <section className="surface glass activity" ref={activityRef}>
+        <div className="activity-head">
+          <Segmented ariaLabel={t.tabsLabel} value={tab} onChange={setTab} options={[
+            { value: "msg", label: <>{t.messages}{unsent > 0 && <span className="count">{unsent}</span>}</> },
+            { value: "log", label: <>{t.logTab}{state.log.length > 0 && <span className="count n">{state.log.length}</span>}</> },
+          ]} />
         </div>
+
         {tab === "msg" ? (
           state.messages.length === 0 ? <p className="muted pad">{t.messagesEmpty}</p> : (
-            <ul className="msgs">
-              {state.messages.map((m) => {
-                const text = t.message(m.data);
-                return (
-                  <li key={m.id} className={m.sent ? "sent" : ""}>
-                    <div className="msg-head">
-                      <span className="msg-to"><Avatar id={m.visitId} name={m.data.customer} size={26} />{m.data.customer}<span className="muted">· {t.sms}</span></span>
-                      {m.sent ? <span className="badge t-good"><Icon name="check" size={12} />{t.sent}</span> : <span className="badge t-neutral">{t.draft}</span>}
-                    </div>
-                    <p className="bubble">{text}</p>
-                    {!m.sent && (
-                      <div className="actions">
-                        <button type="button" className="btn ghost" onClick={() => { navigator.clipboard?.writeText(text); setToast("copied"); }}><Icon name="copy" size={15} />{t.copy}</button>
-                        <button type="button" className="btn secondary" onClick={() => dispatch({ type: "messageSent", id: m.id })}><Icon name="send" size={15} />{t.markSent}</button>
+            <>
+              <div className="msg-bar">
+                <div className="conn">
+                  <span className="conn-label">{t.connection}</span>
+                  <Segmented ariaLabel={t.connection} value={conn} onChange={setConn}
+                    options={[{ value: "ok", label: t.conn.ok }, { value: "flaky", label: t.conn.flaky, tone: "warn" }, { value: "down", label: t.conn.down, tone: "bad" }]} />
+                </div>
+                {sendable.length > 1 && <button type="button" className="btn secondary" onClick={() => sendable.forEach(send)}>{t.sendAll(sendable.length)}</button>}
+              </div>
+              {conn !== "ok" && <p className="hint conn-hint">{t.connHint}</p>}
+              <ul className="msgs">
+                {state.messages.map((m) => {
+                  const text = t.message(m.data);
+                  const busy = m.status === "sending";
+                  return (
+                    <li key={m.id} className={`msg st-${m.status}`} aria-busy={busy}>
+                      <div className="msg-head">
+                        <span className="msg-to">{m.data.customer}<span className="muted"> · {t.sms}</span></span>
+                        <span className={`msg-state ${m.status}`}>
+                          {m.status === "sending" && <span className="spinner" aria-hidden="true" />}
+                          {m.status === "draft" ? t.draft : m.status === "sending" ? t.sending(m.attempts) : m.status === "sent" ? t.sent : t.failed}
+                        </span>
                       </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+                      <p className="bubble">{text}</p>
+                      {m.status !== "sent" && (
+                        <div className="actions">
+                          <button type="button" className="btn ghost" disabled={busy} onClick={() => { navigator.clipboard?.writeText(text); setToast("copied"); }}>{t.copy}</button>
+                          <button type="button" className={`btn ${m.status === "failed" ? "danger-outline" : "primary"}`} disabled={busy} onClick={() => send(m)}>
+                            {m.status === "failed" ? t.tryAgain : t.send}
+                          </button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )
         ) : state.log.length === 0 ? <p className="muted pad">{t.logEmpty}</p> : (
           <ol className="log">{state.log.map((l) => <li key={l.id}><time>{l.at}</time><span>{t.log(l.ev)}</span></li>)}</ol>
@@ -266,8 +321,8 @@ function Planner({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) 
 
       <footer>{t.footer}</footer>
 
-      <div className={`toast${toast ? " show" : ""}`} role="status" aria-live="polite">
-        {toastText && <><Icon name="check" size={16} /><span>{toastText}</span></>}
+      <div className={`toast t-${toastTone}${toast ? " show" : ""}`} role="status" aria-live="polite">
+        {toastText && <><Icon name={toastTone === "good" ? "checkCircle" : "alertCircle"} size={17} /><span>{toastText}</span></>}
       </div>
     </div>
   );

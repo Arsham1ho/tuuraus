@@ -15,7 +15,11 @@ export type LogEvent =
   | { k: "sent"; customer: string }
   | { k: "auto"; date: string; assigned: number; left: number }
   | { k: "confirmed"; customer: string }
-  | { k: "declined"; customer: string };
+  | { k: "declined"; customer: string }
+  | { k: "smsRetry"; customer: string; attempt: number; error: string }
+  | { k: "smsSent"; customer: string; attempts: number }
+  | { k: "smsDuplicate"; customer: string }
+  | { k: "smsGaveUp"; customer: string; attempts: number };
 
 export type ErrorEvent =
   | { k: "cannot"; cleaner: string; reason: RejectReason }
@@ -61,7 +65,8 @@ const fi = {
   reset: "Palauta esimerkkidata",
   resetConfirm: "Palautetaanko esimerkkidata? Tekemäsi muutokset poistuvat.",
   guideTitle: "Näin kokeilet",
-  guideProgress: (d: number, n: number) => `${d}/${n} vaihetta · noin 2 minuuttia`,
+  guideTitleParts: ["Kokeile ", "kahdessa minuutissa"] as [string, string],
+  guideProgress: (d: number, n: number) => `${d}/${n} vaihetta tehty`,
   guideDone: "Valmista. Kaikki tapaukset on käyty läpi.",
   guideHide: "Piilota opas",
   guideShow: "Näytä opas",
@@ -70,7 +75,7 @@ const fi = {
     ["", "Koivisto", ": valitse paras tuuraaja"],
     ["", "Rantanen", ": tuuraaja ehtii vasta 45 min myöhässä"],
     ["", "Lindholm", ": ei tuuraajaa, ehdota uutta aikaa"],
-    ["Merkitse asiakasviesti lähetetyksi", "", ""],
+    ["Lähetä asiakasviesti", "", ""],
   ] as [string, string, string][],
   show: "Näytä",
   prevDay: "Edellinen arkipäivä",
@@ -174,6 +179,22 @@ const fi = {
   resetWeights: "Palauta oletuspainot",
   mapAria: (d: string) => `Kartta: asiakas ${d} ja tuuraajien ajomatkat`,
   mapCaption: "Kaavamainen kartta demon koordinaateista. Viiva näyttää, mistä tuuraaja ajaa.",
+  send: "Lähetä",
+  sendAll: (n: number) => `Lähetä kaikki (${n})`,
+  sending: (n: number) => (n > 1 ? `Uusi yritys ${n}/3` : "Lähetetään"),
+  failed: "Ei lähetetty",
+  tryAgain: "Yritä uudelleen",
+  connection: "Tekstiviestiyhteys (simulaatio)",
+  conn: { ok: "Toimii", flaky: "Epävakaa: 2 virhettä per viesti", down: "Poikki" },
+  connHint: "Kokeile epävakaata yhteyttä: lähetys yrittää uudelleen kasvavin välein, eikä samaa viestiä toimiteta kahdesti.",
+  report: "Päiväraportti (CSV)",
+  reportHeaders: ["Päivä", "Aika", "Asiakas", "Alue", "Palvelu", "Vakiosiivooja", "Tekijä", "Tila", "Odottaa vahvistusta", "Ajomatka km", "Ajokulut €"],
+  yes: "kyllä",
+  no: "ei",
+  dayCost: (e: string) => `Tuurausten ajokulut noin ${e}`,
+  costNote: "Arvio: kilometrikorvaus 0,55 €/km ja ajoaika palkkana (15,54 €/h + sivukulut 30 %).",
+  themeLight: "Vaalea teema",
+  themeDark: "Tumma teema",
 };
 
 type Dict = typeof fi;
@@ -185,7 +206,8 @@ const en: Dict = {
   reset: "Reset sample data",
   resetConfirm: "Reset the sample data? Your changes will be lost.",
   guideTitle: "How to try it",
-  guideProgress: (d, n) => `${d}/${n} steps · about 2 minutes`,
+  guideTitleParts: ["Try it in ", "two minutes"],
+  guideProgress: (d, n) => `${d}/${n} steps done`,
   guideDone: "Done. You have seen every case.",
   guideHide: "Hide guide",
   guideShow: "Show guide",
@@ -194,7 +216,7 @@ const en: Dict = {
     ["", "Koivisto", ": choose the best substitute"],
     ["", "Rantanen", ": the substitute can only start 45 min late"],
     ["", "Lindholm", ": no substitute, propose a new time"],
-    ["Mark a customer message as sent", "", ""],
+    ["Send a customer message", "", ""],
   ],
   show: "Show",
   prevDay: "Previous working day",
@@ -295,6 +317,22 @@ const en: Dict = {
   resetWeights: "Reset default weights",
   mapAria: (d) => `Map: customer in ${d} and the substitutes' drives`,
   mapCaption: "Schematic map drawn from the demo coordinates. Each line shows where a substitute drives from.",
+  send: "Send",
+  sendAll: (n) => `Send all (${n})`,
+  sending: (n) => (n > 1 ? `Retry ${n}/3` : "Sending"),
+  failed: "Not sent",
+  tryAgain: "Try again",
+  connection: "SMS connection (simulated)",
+  conn: { ok: "Working", flaky: "Flaky: 2 errors per message", down: "Down" },
+  connHint: "Try the flaky connection: sending retries with growing delays, and the same message is never delivered twice.",
+  report: "Day report (CSV)",
+  reportHeaders: ["Date", "Time", "Customer", "Area", "Service", "Regular cleaner", "Done by", "Status", "Awaiting confirmation", "Drive km", "Drive cost €"],
+  yes: "yes",
+  no: "no",
+  dayCost: (e) => `Substitute driving about ${e}`,
+  costNote: "Estimate: mileage €0.55/km plus driving time as wages (€15.54/h + 30% side costs).",
+  themeLight: "Light theme",
+  themeDark: "Dark theme",
 };
 
 /* ---------- text builders ---------- */
@@ -304,12 +342,13 @@ export function makeT(lang: Lang) {
   const date = (iso: string) => fmtDate(iso, lang);
   const time = (m: number) => fmtTime(m, lang);
   const hrs = (h: number) => fmtHours(h, lang);
+  const eur = (n: number) => (lang === "fi" ? `${n.toFixed(2).replace(".", ",")} €` : `€${n.toFixed(2)}`);
 
   const reason = (r: Reason): string => {
     switch (r.code) {
       case "knows": return lang === "fi" ? `Tuntee kodin (${r.n} ${r.n === 1 ? "käynti" : "käyntiä"})` : `Knows the home (${r.n} ${r.n === 1 ? "visit" : "visits"})`;
       case "newHome": return lang === "fi" ? "Ei aiempia käyntejä tässä kodissa" : "Has not been to this home before";
-      case "drive": return lang === "fi" ? `Ajomatka ${hrs(r.km)} km` : `Drive ${hrs(r.km)} km`;
+      case "drive": return lang === "fi" ? `Ajomatka ${hrs(r.km)} km · ${r.min} min · noin ${eur(r.eur)}` : `Drive ${hrs(r.km)} km · ${r.min} min · about ${eur(r.eur)}`;
       case "startSame": return lang === "fi" ? `Aloitus sovitusti klo ${time(r.time)}` : `Starts as agreed at ${time(r.time)}`;
       case "startSlide": return lang === "fi" ? `Aloitus klo ${time(r.time)} (${signed(r.shift)} min, liukuman sisällä)` : `Starts at ${time(r.time)} (${signed(r.shift)} min, within the 30-min slide)`;
       case "startConfirm": return lang === "fi" ? `Aloitus klo ${time(r.time)} (${signed(r.shift)} min): vahvista asiakkaalta` : `Starts at ${time(r.time)} (${signed(r.shift)} min): confirm with customer`;
@@ -350,6 +389,14 @@ export function makeT(lang: Lang) {
           : `Auto-fill ${date(e.date)}: ${e.assigned} ${e.assigned === 1 ? "visit got" : "visits got"} a substitute${e.left ? `, ${e.left} ${e.left === 1 ? "needs" : "need"} a new time` : ""}.`;
       case "confirmed":
         return lang === "fi" ? `${e.customer} vahvisti uuden ajan.` : `${e.customer} confirmed the new time.`;
+      case "smsRetry":
+        return lang === "fi" ? `Viesti asiakkaalle ${e.customer}: yritys ${e.attempt} epäonnistui (${e.error}), yritetään uudelleen.` : `Message to ${e.customer}: attempt ${e.attempt} failed (${e.error}), retrying.`;
+      case "smsSent":
+        return lang === "fi" ? `Viesti asiakkaalle ${e.customer} toimitettu${e.attempts > 1 ? ` ${e.attempts}. yrityksellä` : ""}.` : `Message to ${e.customer} delivered${e.attempts > 1 ? ` on attempt ${e.attempts}` : ""}.`;
+      case "smsDuplicate":
+        return lang === "fi" ? `Viesti asiakkaalle ${e.customer} oli jo toimitettu, joten sitä ei lähetetty uudelleen.` : `Message to ${e.customer} was already delivered, so it was not sent again.`;
+      case "smsGaveUp":
+        return lang === "fi" ? `Viestiä asiakkaalle ${e.customer} ei saatu lähetettyä ${e.attempts} yrityksellä. Yritä myöhemmin uudelleen.` : `Message to ${e.customer} could not be sent in ${e.attempts} attempts. Try again later.`;
       case "declined":
         return lang === "fi" ? `${e.customer} ei hyväksynyt muutosta. Käynti palasi avoimeksi.` : `${e.customer} declined the change. The visit is open again.`;
     }
@@ -383,7 +430,7 @@ export function makeT(lang: Lang) {
   };
 
   return {
-    ...d, date, time, hrs, reason, reject, log, error, message,
+    ...d, date, time, hrs, eur, reason, reject, log, error, message,
     service: (s: ServiceType) => SERVICE[lang][s],
     pet: (p: Pet) => PET[lang][p],
     accessOf: (a: Access) => ACCESS[lang][a],

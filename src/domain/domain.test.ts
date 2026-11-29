@@ -221,3 +221,25 @@ describe("weights", () => {
     expect(top.cleaner.id).not.toBe(rankSubstitutes(w, v).candidates[0].cleaner.id);
   });
 });
+
+describe("cost and report", () => {
+  it("prices a drive with kilometres and paid time", async () => {
+    const { driveCost } = await import("./distance");
+    const a = { lat: 60.163, lng: 24.913 }, b = { lat: 60.158, lng: 24.875 };
+    const c = driveCost(a, b);
+    expect(c.eur).toBeCloseTo(c.km * RULES.mileageEurPerKm + (c.min / 60) * RULES.wageEurPerHour * RULES.sideCostFactor, 1);
+  });
+
+  it("writes one CSV row per visit with Finnish-friendly separators", async () => {
+    const { dayReportCsv } = await import("./report");
+    const w = buildWorld();
+    const csv = dayReportCsv(w, DEMO_TODAY, {
+      headers: ["Päivä", "Aika", "Asiakas", "Alue", "Palvelu", "Vakiosiivooja", "Tekijä", "Tila", "Vahvistus", "km", "€"],
+      status: (s) => s, service: (s) => s, time: (m) => fmtTime(m), date: (d) => fmtDate(d), yes: "kyllä", no: "ei",
+    });
+    const lines = csv.replace("﻿", "").split("\r\n");
+    expect(lines[0]).toBe("Päivä;Aika;Asiakas;Alue;Palvelu;Vakiosiivooja;Tekijä;Tila;Vahvistus;km;€");
+    expect(lines).toHaveLength(1 + w.visits.filter((v) => v.date === DEMO_TODAY).length);
+    expect(lines[1]).toContain("Saarinen;Kallio");
+  });
+});

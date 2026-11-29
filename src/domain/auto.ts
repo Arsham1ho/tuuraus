@@ -32,7 +32,7 @@ export function autoAssign(world: World, date: string, w: Weights = WEIGHTS): Au
     if (!pick) {
       left.push(v);
     } else {
-      const nv: Visit = { ...v, cleanerId: pick.cleaner.id, start: pick.start, status: "tuurattu", needsCustomerConfirm: pick.needsCustomerConfirm };
+      const nv: Visit = { ...v, cleanerId: pick.cleaner.id, start: pick.start, status: "tuurattu", needsCustomerConfirm: pick.needsCustomerConfirm, driveCost: pick.cost };
       current = { ...current, visits: current.visits.map((x) => (x.id === v.id ? nv : x)) };
       assigned.push({ visit: nv, pick });
     }

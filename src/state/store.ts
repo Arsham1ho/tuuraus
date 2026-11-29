@@ -12,7 +12,8 @@ export interface Message {
   id: string;
   visitId: string;
   data: MessageData;
-  sent: boolean;
+  status: "draft" | "sending" | "sent" | "failed";
+  attempts: number;
 }
 
 export interface LogEntry {
@@ -38,7 +39,7 @@ export type Action =
   | { type: "autoAssign"; date: string }
   | { type: "customerReply"; visitId: string; accepted: boolean }
   | { type: "setWeights"; weights: Weights }
-  | { type: "messageSent"; id: string }
+  | { type: "msgUpdate"; id: string; status: Message["status"]; attempts: number; ev?: LogEvent }
   | { type: "setDate"; date: string }
   | { type: "clearError" }
   | { type: "reset" };
@@ -108,11 +109,11 @@ export function reducer(s: State, a: Action): State {
       if (!e.ok) return { ...s, error: { k: "cannot", cleaner: c.name, reason: e.reason } };
       const nv: Visit = {
         ...v, cleanerId: c.id, start: e.start, status: "tuurattu",
-        needsCustomerConfirm: Math.abs(e.start - v.originalStart) > RULES.slideMin,
+        needsCustomerConfirm: Math.abs(e.start - v.originalStart) > RULES.slideMin, driveCost: e.cost,
       };
       const cust = customerOf(w, v);
       const msg: Message = {
-        id: `msg-${v.id}-${s.messages.length}`, visitId: v.id, sent: false,
+        id: `msg-${v.id}-${s.messages.length}`, visitId: v.id, status: "draft", attempts: 0,
         data: { kind: "sub", customer: cust.name, cleaner: c.name, knows: e.knows, isRegular: false, date: nv.date, start: nv.start, originalDate: v.originalDate, originalStart: v.originalStart, needsConfirm: nv.needsCustomerConfirm },
       };
       return {
@@ -127,11 +128,11 @@ export function reducer(s: State, a: Action): State {
       if (!v || !c) return s;
       const e = evaluate(w, { ...v, cleanerId: null, start: a.start }, c, a.date, s.weights);
       if (!e.ok) return { ...s, error: { k: "taken", reason: e.reason } };
-      const nv: Visit = { ...v, date: a.date, start: e.start, cleanerId: c.id, status: "siirretty", needsCustomerConfirm: true };
+      const nv: Visit = { ...v, date: a.date, start: e.start, cleanerId: c.id, status: "siirretty", needsCustomerConfirm: true, driveCost: e.cost };
       const cust = customerOf(w, v);
       const isRegular = cust.regularCleanerId === c.id;
       const msg: Message = {
-        id: `msg-${v.id}-${s.messages.length}`, visitId: v.id, sent: false,
+        id: `msg-${v.id}-${s.messages.length}`, visitId: v.id, status: "draft", attempts: 0,
         data: { kind: "resched", customer: cust.name, cleaner: c.name, knows: e.knows, isRegular, date: nv.date, start: nv.start, originalDate: v.originalDate, originalStart: v.originalStart, needsConfirm: true },
       };
       return {
@@ -146,7 +147,7 @@ export function reducer(s: State, a: Action): State {
       const msgs: Message[] = r.assigned.map(({ visit: nv, pick }, i) => {
         const orig = w.visits.find((x) => x.id === nv.id)!;
         return {
-          id: `msg-${nv.id}-${s.messages.length + i}`, visitId: nv.id, sent: false,
+          id: `msg-${nv.id}-${s.messages.length + i}`, visitId: nv.id, status: "draft", attempts: 0,
           data: { kind: "sub", customer: customerOf(w, nv).name, cleaner: pick.cleaner.name, knows: pick.knows, isRegular: false, date: nv.date, start: nv.start, originalDate: orig.originalDate, originalStart: orig.originalStart, needsConfirm: nv.needsCustomerConfirm },
         };
       });
@@ -164,20 +165,16 @@ export function reducer(s: State, a: Action): State {
         return { ...s, world: replaceVisit(w, { ...v, needsCustomerConfirm: false }), log: addLog(s, { k: "confirmed", customer: cust }) };
       }
       // Declined: the visit goes back to its original time with nobody on it, ready for another choice.
-      const back: Visit = { ...v, cleanerId: null, status: "avoin", date: v.originalDate, start: v.originalStart, needsCustomerConfirm: false };
+      const back: Visit = { ...v, cleanerId: null, status: "avoin", date: v.originalDate, start: v.originalStart, needsCustomerConfirm: false, driveCost: undefined };
       return { ...s, world: replaceVisit(w, back), date: v.originalDate, log: addLog(s, { k: "declined", customer: cust }) };
     }
 
     case "setWeights":
       return { ...s, weights: a.weights };
 
-    case "messageSent": {
-      const m = s.messages.find((x) => x.id === a.id);
-      if (!m) return s;
-      return {
-        ...s, messages: s.messages.map((x) => (x.id === a.id ? { ...x, sent: true } : x)),
-        log: addLog(s, { k: "sent", customer: m.data.customer }),
-      };
+    case "msgUpdate": {
+      const messages = s.messages.map((x) => (x.id === a.id ? { ...x, status: a.status, attempts: a.attempts } : x));
+      return { ...s, messages, log: a.ev ? addLog(s, a.ev) : s.log };
     }
 
     case "setDate":
@@ -192,7 +189,11 @@ export function reducer(s: State, a: Action): State {
 function load(): State {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw) as State;
+    if (raw) {
+      const st = JSON.parse(raw) as State;
+      // A send that was cut off by a page reload is shown as not sent, so it can be tried again.
+      return { ...st, messages: st.messages.map((m) => (m.status === "sending" ? { ...m, status: "failed" } : m)) };
+    }
   } catch {
     /* broken or missing saved state: start fresh */
   }

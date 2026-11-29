@@ -23,6 +23,10 @@ export const RULES = {
   minTravelMin: 10,
   /** How many working days ahead a new time is searched. */
   rescheduleDays: 15,
+  /** Cost assumptions for the estimate. Kilometre allowance per km, cleaner hourly wage, employer side costs. */
+  mileageEurPerKm: 0.55,
+  wageEurPerHour: 15.54,
+  sideCostFactor: 1.3,
 } as const;
 
 export const WEIGHTS: Weights = {

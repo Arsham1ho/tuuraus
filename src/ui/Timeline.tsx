@@ -1,8 +1,8 @@
+import { useLayoutEffect, useRef } from "react";
 import { RULES } from "../domain/rules";
 import { isAbsent } from "../domain/substitutes";
 import type { Visit, World } from "../domain/types";
 import { useT, type T } from "../i18n";
-import { Avatar, Icon } from "./Icon";
 
 export type Selection = { kind: "visit"; id: string } | { kind: "cleaner"; id: string } | null;
 
@@ -16,51 +16,97 @@ interface Props {
   onSelect: (s: Selection) => void;
 }
 
-function statusOf(v: Visit, t: T): { label: string; icon: "alert" | "clock" | "user" | "calendar"; tone: string } | null {
-  if (v.status === "avoin") return { label: t.noCleaner, icon: "alert", tone: "bad" };
-  if (v.needsCustomerConfirm) return { label: t.confirmShort, icon: "clock", tone: "warn" };
-  if (v.status === "tuurattu") return { label: t.substitute, icon: "user", tone: "accent" };
-  if (v.status === "siirretty") return { label: t.moved, icon: "calendar", tone: "accent" };
+function statusLabel(v: Visit, t: T): string | null {
+  if (v.status === "avoin") return t.noCleaner;
+  if (v.needsCustomerConfirm) return t.confirmShort;
+  if (v.status === "tuurattu") return t.substitute;
+  if (v.status === "siirretty") return t.moved;
   return null;
 }
 
-function Block({ v, world, selected, onClick }: { v: Visit; world: World; selected: boolean; onClick: () => void }) {
-  const t = useT();
-  const c = world.customers.find((x) => x.id === v.customerId)!;
-  const left = ((v.start - RULES.dayStart) / SPAN) * 100;
-  const width = (v.durationMin / SPAN) * 100;
-  const st = statusOf(v, t);
-  return (
-    <button
-      type="button"
-      className={`block s-${v.service} st-${v.status}${v.needsCustomerConfirm ? " confirm" : ""}${selected ? " sel" : ""}`}
-      style={{ left: `${left}%`, width: `${width}%` }}
-      onClick={onClick}
-      aria-pressed={selected}
-      aria-label={`${c.name}, ${c.district}, ${t.at} ${t.time(v.start)}–${t.time(v.start + v.durationMin)}, ${t.service(v.service)}${st ? ", " + st.label : ""}`}
-    >
-      <span className="b-top">
-        <span className="b-name">{c.name}</span>
-        {st && <span className={`b-state t-${st.tone}`}><Icon name={st.icon} size={12} /></span>}
-      </span>
-      <span className="b-meta">{t.time(v.start)}–{t.time(v.start + v.durationMin)}</span>
-      <span className="b-meta b-sub">{st ? st.label : c.district}</span>
-    </button>
-  );
+/** First name always, last name only where there is room (hidden on phones by CSS). */
+export function Name({ full }: { full: string }) {
+  const [first, ...rest] = full.split(" ");
+  return <><span className="fn">{first}</span>{rest.length > 0 && <span className="ln"> {rest.join(" ")}</span>}</>;
+}
+
+/**
+ * Remembers where every visit block was and, when one moves (for example from
+ * the open row to a substitute's row), slides it from the old place to the new.
+ * Positions are measured relative to the timeline, so page scrolling is ignored.
+ */
+function useSlideAnimation(date: string) {
+  const els = useRef(new Map<string, HTMLElement>());
+  const prev = useRef(new Map<string, DOMRect>());
+  const root = useRef<HTMLDivElement>(null);
+  const lastDate = useRef(date);
+
+  useLayoutEffect(() => {
+    const base = root.current?.getBoundingClientRect();
+    if (!base) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const sameDay = lastDate.current === date;
+    const next = new Map<string, DOMRect>();
+    els.current.forEach((el, id) => {
+      const r = el.getBoundingClientRect();
+      const rel = new DOMRect(r.left - base.left, r.top - base.top, r.width, r.height);
+      next.set(id, rel);
+      const old = prev.current.get(id);
+      if (reduce || !sameDay) return;
+      if (old && (Math.abs(old.x - rel.x) > 1 || Math.abs(old.y - rel.y) > 1)) {
+        el.animate(
+          [{ transform: `translate(${old.x - rel.x}px, ${old.y - rel.y}px)` }, { transform: "none" }],
+          { duration: 420, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" },
+        );
+      } else if (!old && prev.current.size > 0) {
+        el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
+      }
+    });
+    prev.current = next;
+    lastDate.current = date;
+  });
+
+  const bind = (id: string) => (el: HTMLElement | null) => {
+    if (el) els.current.set(id, el);
+    else els.current.delete(id);
+  };
+  return { root, bind };
 }
 
 export function Timeline({ world, date, selection, onSelect }: Props) {
   const t = useT();
+  const { root, bind } = useSlideAnimation(date);
   const day = world.visits.filter((v) => v.date === date);
   const open = day.filter((v) => v.cleanerId === null).sort((a, b) => a.start - b.start);
-  const sel = (id: string) => selection?.kind === "visit" && selection.id === id;
   const pct = (min: number) => `${((min - RULES.dayStart) / SPAN) * 100}%`;
+
+  const block = (v: Visit) => {
+    const c = world.customers.find((x) => x.id === v.customerId)!;
+    const st = statusLabel(v, t);
+    const selected = selection?.kind === "visit" && selection.id === v.id;
+    return (
+      <button
+        key={v.id}
+        ref={bind(v.id)}
+        type="button"
+        className={`block s-${v.service} st-${v.status}${v.needsCustomerConfirm ? " confirm" : ""}`}
+        style={{ left: pct(v.start), width: `${(v.durationMin / SPAN) * 100}%` }}
+        onClick={() => onSelect({ kind: "visit", id: v.id })}
+        aria-pressed={selected}
+        aria-label={`${c.name}, ${c.district}, ${t.at} ${t.time(v.start)}–${t.time(v.start + v.durationMin)}, ${t.service(v.service)}${st ? ", " + st : ""}`}
+      >
+        <span className="b-name">{c.name}</span>
+        <span className="b-meta">{t.time(v.start)}–{t.time(v.start + v.durationMin)}</span>
+        <span className="b-sub">{st ?? c.district}</span>
+      </button>
+    );
+  };
 
   return (
     <div className="timeline" role="region" aria-label={t.dayVisits} tabIndex={0}>
-      <div className="tl-inner">
+      <div className="tl-inner" ref={root}>
         <div className="tl-row tl-head" aria-hidden="true">
-          <div className="tl-label"><span className="tl-colhead">{t.cleaner}</span></div>
+          <div className="tl-label" />
           <div className="tl-track">
             {HOURS.map((h) => <span key={h} className="tick" style={{ left: pct(h * 60) }}>{h}</span>)}
           </div>
@@ -69,33 +115,26 @@ export function Timeline({ world, date, selection, onSelect }: Props) {
         {open.length > 0 && (
           <div className="tl-row open-row">
             <div className="tl-label">
-              <span className="open-badge"><Icon name="alert" size={15} /></span>
               <span className="who-text"><span className="who">{t.open}</span><span className="sub">{t.openSub(open.length)}</span></span>
             </div>
-            <div className="tl-track">
-              {open.map((v) => <Block key={v.id} v={v} world={world} selected={sel(v.id)} onClick={() => onSelect({ kind: "visit", id: v.id })} />)}
-            </div>
+            <div className="tl-track">{open.map(block)}</div>
           </div>
         )}
 
         {world.cleaners.map((c) => {
           const absent = isAbsent(world, c.id, date);
-          const mine = day.filter((v) => v.cleanerId === c.id);
           const active = selection?.kind === "cleaner" && selection.id === c.id;
           return (
-            <div key={c.id} className={`tl-row${absent ? " absent" : ""}${active ? " active" : ""}`}>
+            <div key={c.id} className={`tl-row${absent ? " absent" : ""}`}>
               <div className="tl-label">
-                <button type="button" className="who-btn" onClick={() => onSelect({ kind: "cleaner", id: c.id })} aria-pressed={active}>
-                  <Avatar id={c.id} name={c.name} size={30} muted={absent} />
-                  <span className="who-text">
-                    <span className="who">{c.name}</span>
-                    <span className="sub">{absent ? <span className="sick"><Icon name="thermometer" size={12} />{t.sick}</span> : c.homeDistrict}</span>
-                  </span>
+                <button type="button" className="who-btn" onClick={() => onSelect({ kind: "cleaner", id: c.id })} aria-pressed={active} aria-label={c.name}>
+                  <span className="who"><Name full={c.name} /></span>
+                  <span className="sub">{absent ? <span className="sick">{t.sick}</span> : c.homeDistrict}</span>
                 </button>
               </div>
               <div className="tl-track">
                 {absent && <span className="absent-fill" />}
-                {mine.map((v) => <Block key={v.id} v={v} world={world} selected={sel(v.id)} onClick={() => onSelect({ kind: "visit", id: v.id })} />)}
+                {day.filter((v) => v.cleanerId === c.id).map(block)}
               </div>
             </div>
           );
