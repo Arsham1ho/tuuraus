@@ -79,6 +79,18 @@ describe("outbox for the ERP", () => {
   });
 });
 
+describe("undo and the ERP", () => {
+  it("delivering events to the ERP does not take away the planner's undo", () => {
+    const s1 = text(initialState(), MIKKO, "sairas");
+    expect(s1.undo).toBeDefined();
+    const s2 = reducer(s1, { type: "outboxUpdate", id: s1.outbox[0].id, status: "delivered", attempts: 1 });
+    expect(s2.undo).toBeDefined();
+    const back = reducer(s2, { type: "undo" });
+    expect(back.world.absences).toEqual([]);
+    expect(back.outbox.find((e) => e.id === s1.outbox[0].id)!.status).toBe("delivered"); // the ERP's view is kept
+  });
+});
+
 describe("customer links", () => {
   const confirmLink = (s: State) => s.messages.find((m) => m.data.needsConfirm)!;
 

@@ -3,6 +3,7 @@ import type { Connection } from "../integrations/sms.js";
 import { useT } from "../i18n.js";
 import type { State } from "../state/store.js";
 import { Avatar } from "./Avatar.js";
+import { Icon } from "./Icon.js";
 import { Logo } from "./Logo.js";
 import { Segmented } from "./Segmented.js";
 
@@ -36,6 +37,7 @@ export function Integrations({ state, erpConn, setErpConn, busy, onRetry }: {
     <div className="int">
       <ol className="int-map" aria-label={t.viewInt}>
         <li className="node">
+          <span className="n-icon"><Icon name="sms" size={18} /></span>
           <b>{t.intSms}</b>
           <span><em>{inbox.length}</em> {t.intReceived}</span>
         </li>
@@ -45,11 +47,13 @@ export function Integrations({ state, erpConn, setErpConn, busy, onRetry }: {
           <ol>
             <li className={`wire${busy ? " live" : ""}${failed ? " bad" : ""}`} aria-hidden="true" />
             <li className={`node${failed ? " bad" : ""}`}>
+              <span className="n-icon"><Icon name="db" size={18} /></span>
               <b>{t.intErp}</b>
               <span><em>{delivered}</em> {t.intDelivered}{pending > 0 && <> · <em>{pending}</em> {t.intPending}</>}{failed > 0 && <> · <em className="t-bad">{failed}</em> {t.intFailed}</>}</span>
             </li>
             <li className={`wire${sent ? " live" : ""}`} aria-hidden="true" />
             <li className="node">
+              <span className="n-icon"><Icon name="users" size={18} /></span>
               <b>{t.intCustomer}</b>
               <span><em>{sent}</em> {t.intSent} · <em>{answered}</em> {t.intAnswered}</span>
             </li>
@@ -70,7 +74,7 @@ export function Integrations({ state, erpConn, setErpConn, busy, onRetry }: {
       <div className="int-cols">
         <section aria-labelledby="ev-h">
           <h3 id="ev-h">{t.intEvents}</h3>
-          {outbox.length === 0 ? <p className="muted">{t.intNone}</p> : (
+          {outbox.length === 0 ? <p className="empty-ill"><Icon name="db" size={22} /><span>{t.intNone}</span></p> : (
             <ol className="ev-list">
               {outbox.slice(0, 40).map((e) => (
                 <li key={e.id} className={`ev ev-${e.status}`}>
@@ -85,7 +89,7 @@ export function Integrations({ state, erpConn, setErpConn, busy, onRetry }: {
         </section>
         <section aria-labelledby="in-h">
           <h3 id="in-h">{t.intInbox}</h3>
-          {inbox.length === 0 ? <p className="muted">{t.intInboxNone}</p> : (
+          {inbox.length === 0 ? <p className="empty-ill"><Icon name="sms" size={22} /><span>{t.intInboxNone}</span></p> : (
             <ol className="in-list">
               {inbox.map((m) => {
                 const name = cleanerName(m.cleanerId);

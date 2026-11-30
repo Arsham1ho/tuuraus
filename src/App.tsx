@@ -16,6 +16,7 @@ import { Segmented } from "./ui/Segmented.js";
 import { WeekView } from "./ui/WeekView.js";
 import { Integrations } from "./ui/Integrations.js";
 import { Intro } from "./ui/Intro.js";
+import { DayNav } from "./ui/DayNav.js";
 
 const INTRO_KEY = "tuuraus-intro";
 
@@ -168,12 +169,13 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
 
       {intro ? <Intro onStart={startDemo} /> : <>
       <div className="daybar">
-        {view === "int" ? <h2 className="day">{t.viewInt}</h2> : <div className="daynav">
-          <button type="button" className="btn ghost icon-btn" onClick={() => go(view === "week" ? stepWeek(-1) : prevWorkingDay(date))} disabled={date <= DEMO_TODAY || (view === "week" && weekDays(date)[0] <= DEMO_TODAY)} aria-label={t.prevDay}><Icon name="left" size={18} /></button>
-          <h2 className="day">{view === "week" ? `${t.date(weekDays(date)[0])}–${t.date(weekDays(date)[4])}` : `${t.date(date)} 2026`}</h2>
-          <button type="button" className="btn ghost icon-btn" onClick={() => go(view === "week" ? stepWeek(1) : nextWorkingDay(date))} aria-label={t.nextDay}><Icon name="right" size={18} /></button>
-          {date !== DEMO_TODAY && <button type="button" className="link" onClick={() => go(DEMO_TODAY)}>{t.toDemoDay}</button>}
-        </div>}
+        {view === "int" ? <h2 className="day int-title"><span className="day-main">{t.viewInt}</span></h2> : <>
+          <DayNav world={world} date={date} view={view} onPick={go}
+            onPrev={() => go(view === "week" ? stepWeek(-1) : prevWorkingDay(date))}
+            onNext={() => go(view === "week" ? stepWeek(1) : nextWorkingDay(date))}
+            prevDisabled={date <= DEMO_TODAY || (view === "week" && weekDays(date)[0] <= DEMO_TODAY)} />
+          {date !== DEMO_TODAY && <button type="button" className="link to-demo" onClick={() => go(DEMO_TODAY)}>{t.toDemoDay}</button>}
+        </>}
         <div className="day-actions">
           <Segmented ariaLabel={`${t.viewDay} / ${t.viewWeek}`} value={view} onChange={setView}
             options={[{ value: "day", label: t.viewDay }, { value: "week", label: t.viewWeek }, { value: "int", label: t.viewInt }]} />

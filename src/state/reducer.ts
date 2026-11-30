@@ -115,7 +115,7 @@ function replaceVisit(w: World, v: Visit): World {
 /** Planning changes can be undone once; sending messages and navigation cannot. */
 const UNDOABLE = new Set<Action["type"]>(["markSick", "undoSick", "assign", "reschedule", "autoAssign", "customerReply", "inboundSms"]);
 
-const NOT_UNDOABLE_PAST = new Set<Action["type"]>(["msgUpdate", "outboxUpdate", "customerSick", "requestFeedback", "customerFeedback"]);
+const NOT_UNDOABLE_PAST = new Set<Action["type"]>(["msgUpdate", "customerSick", "requestFeedback", "customerFeedback"]);
 
 /** The customer has this long to report shortcomings after the survey is sent. */
 export const FEEDBACK_WINDOW_MS = 24 * 3600_000;

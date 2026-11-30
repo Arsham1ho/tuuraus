@@ -171,6 +171,6 @@ test("holiday for a week shows in the week view, and a day cell opens that day",
   await expect(page.getByRole("button", { name: "Kaisa Mattila, ke 9.12., Lomalla" })).toBeVisible();
   await expect(page.locator(".week-kpis")).toContainText("5poissaoloa");
   await page.getByRole("button", { name: "Kaisa Mattila, ke 9.12., Lomalla" }).click();
-  await expect(page.locator(".day")).toHaveText("ke 9.12. 2026");
+  await expect(page.locator(".day")).toContainText("9. joulukuuta 2026");
   await expect(page.locator(".tl-row.absent")).toContainText("Lomalla");
 });

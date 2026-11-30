@@ -30,6 +30,16 @@ interface Props {
 /** Services are told apart by shape, not colour. */
 const SVC_ICON: Record<Visit["service"], IconName> = { kotisiivous: "home", ikkunanpesu: "window", muuttosiivous: "box" };
 
+/** Status as a small corner badge: the card shows it as a shape, the label goes to the tooltip and screen readers. */
+function badgeOf(v: Visit): { icon: IconName; tone: string } | null {
+  if (v.status === "avoin") return { icon: "alertCircle", tone: "bad" };
+  if (v.needsCustomerConfirm) return { icon: "clock", tone: "warn" };
+  if (v.fixFor) return { icon: "wrench", tone: "ink" };
+  if (v.status === "tuurattu") return { icon: "swap", tone: "ink" };
+  if (v.status === "siirretty") return { icon: "calendarClock", tone: "ink" };
+  return null;
+}
+
 function statusLabel(v: Visit, t: T): string | null {
   if (v.status === "avoin") return t.noCleaner;
   if (v.fixFor) return t.fixShort;
@@ -99,8 +109,10 @@ export function Timeline({ world, date, selection, onSelect, preview }: Props) {
     const c = world.customers.find((x) => x.id === v.customerId)!;
     const st = statusLabel(v, t);
     const selected = selection?.kind === "visit" && selection.id === v.id;
+    const badge = badgeOf(v);
     return (
       <button
+        title={`${c.name} · ${c.district} · ${t.service(v.service)}${st ? ` · ${st}` : ""}`}
         key={v.id}
         ref={bind(v.id)}
         type="button"
@@ -109,10 +121,13 @@ export function Timeline({ world, date, selection, onSelect, preview }: Props) {
         onClick={() => onSelect({ kind: "visit", id: v.id })}
         aria-pressed={selected}
       >
-        <span className="b-name"><Icon name={SVC_ICON[v.service]} size={13} />{c.name}</span>{" "}
-        <span className="b-meta">{t.time(v.start)}–{t.time(v.start + v.durationMin)}</span>{" "}
-        <span className="b-sub">{st ?? c.district}</span>
-        <span className="sr-only">, {st ? c.district + ", " : ""}{t.service(v.service)}</span>
+        <span className="b-top">
+          <span className="b-svc" aria-hidden="true"><Icon name={SVC_ICON[v.service]} size={13} /></span>
+          <span className="b-name">{c.name}</span>
+          {badge && <span className={`b-badge ${badge.tone}`} aria-hidden="true"><Icon name={badge.icon} size={11} /></span>}
+        </span>
+        <span className="b-meta">{t.time(v.start)}–{t.time(v.start + v.durationMin)}</span>
+        <span className="sr-only">, {st ? st + ", " : ""}{c.district}, {t.service(v.service)}</span>
       </button>
     );
   };

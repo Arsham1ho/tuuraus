@@ -275,18 +275,24 @@ function StepOne({ state, dispatch }: PanelProps) {
       {mode === "sms" ? (
         <div className="sms">
           <div className="sms-phone">
-            <span className="sms-from">{t.smsFrom}: <b>{picked?.name}</b> <span className="muted">{picked?.phone}</span></span>
+            <div className="sms-from">
+              {picked && <Avatar name={picked.name} size={30} />}
+              <span><b>{picked?.name}</b><span className="muted">{picked?.phone}</span></span>
+              <time>06.45</time>
+            </div>
             <textarea className="sms-text" aria-label={t.smsText} value={smsText} rows={2} maxLength={320} onChange={(e) => setSmsText(e.target.value)} />
             <div className="sms-chips">
-              {t.smsPresets.map(([label, text]) => (
-                <button key={label} type="button" className={`chip-btn${smsText === text ? " on" : ""}`} onClick={() => setSmsText(text)}>{label}</button>
+              {t.smsPresets.map(([label, text], i) => (
+                <button key={label} type="button" className={`chip-btn${smsText === text ? " on" : ""}`} onClick={() => setSmsText(text)}>
+                  <Icon name={(["thermo", "calendar", "alertCircle"] as const)[i] ?? "sms"} size={13} />{label}
+                </button>
               ))}
             </div>
           </div>
-          <p className="muted sms-hint">{t.smsHint}</p>
+          <p className="sms-hint"><Icon name="bolt" size={14} />{t.smsHint}</p>
           <button type="button" className="btn primary" disabled={!picked || !smsText.trim()}
             onClick={() => picked && dispatch({ type: "inboundSms", from: picked.phone, text: smsText })}>
-            {t.smsSend}
+            <Icon name="sms" size={16} />{t.smsSend}
           </button>
         </div>
       ) : <>
