@@ -51,6 +51,8 @@ flowchart LR
 1. **Autopilotti (saapuva tekstiviesti).** Siivoojan viesti tulee webhookiin kuten oikealta tekstiviestipalvelulta. Selkeä sairausilmoitus tunnetusta numerosta ("kuumetta", "kipeänä", "huomennakin", "loppuviikon") merkitsee poissaolon, täyttää käynnit ja tekee asiakasviestit. Suunnittelija vain hyväksyy. Epäselvä viesti, tuntematon numero tai jo merkitty poissaolo **ei muuta mitään**, vaan jää ihmisen tarkistettavaksi. Autopilotin muutoksen voi kumota kuten minkä tahansa muun.
 2. **Outbox ERP:hen.** Jokainen muutos käynteihin ja poissaoloihin muuttuu tapahtumaksi (`visit.assigned`, `absence.created` …). Tapahtumat johdetaan vertaamalla tilaa ennen ja jälkeen toiminnon, joten mikään muutos, ei edes kumous, jää ERP:ltä huomaamatta. Toimitus tapahtuu vanhin ensin, kolme yritystä kasvavin välein. Ensimmäisen epäonnistumisen jälkeen loput odottavat, koska järjestyksellä on väliä. Jokaisella tapahtumalla on avain, joten ERP ei käsittele samaa tapahtumaa kahdesti.
 3. **Asiakkaan vahvistuslinkki.** Kun aika muuttuu yli 30 min, viestissä on linkki. Asiakas vastaa ilman kirjautumista: satunnainen 128-bittinen tunniste on ainoa avain, eikä sivu paljasta muita asiakkaita tai tunnisteita. Vastauksen voi antaa vain kerran (toinen yritys saa 409), ja se näkyy suunnittelijalle ilman sivun päivitystä.
+4. **Asiakas sairastuu.** Jokaisessa viestissä on linkki, joten asiakas voi ilmoittaa flunssasta kotona ilman puhelua toimistoaikana. Käynti siirtyy heti seuraavaan vapaaseen aikaan, vakiosiivooja ensin, ja asiakas vahvistaa uuden ajan samalla sivulla. Jos hän ei hyväksy, käynti jää avoimeksi uudelle päivälle (vanha päivä ei käy).
+5. **Laatutakuu 24 h.** Yhteenvedosta lähtee laatukysely tuurattujen ja siirrettyjen käyntien asiakkaille (tuotannossa automaattisesti käynnin päätyttyä). Asiakas antaa arvion ja valitsee, mikä jäi tekemättä. Puute tai heikko arvio varaa heti veloituksettoman korjauskäynnin (1 h, vakiosiivooja ensin), ja ERP saa `visit.rated`- ja `visit.created`-tapahtumat. 24 tunnin raja lasketaan palvelimen kellosta, ja vastauksen voi antaa vain kerran.
 
 API on kuvattu OpenAPI-muodossa: [`public/openapi.yaml`](public/openapi.yaml) (demossa `/openapi.yaml`).
 
@@ -115,7 +117,7 @@ Sama liiketoimintalogiikka (`src/domain`, `src/state/reducer.ts`) ajetaan sekä 
 | `POST /api/reset` | Uusi esimerkkidata tälle istunnolle |
 | `POST /api/inbound-sms` | Webhook saapuvalle tekstiviestille `{ from, text }`, autopilotti päättää mitä tehdään |
 | `POST /api/deliver` | Toimittaa odottavat outbox-tapahtumat simuloituun ERP:hen |
-| `POST /api/link` | Asiakkaan vahvistussivu: `{ token }` näyttää käynnin, `{ token, accepted }` tallentaa vastauksen (ei istuntoa) |
+| `POST /api/link` | Asiakkaan sivu: `{ token }` näyttää käynnin, `{ token, answer }` tallentaa vastauksen: `accept`, `decline`, `homeSick` tai laatukysely `{ rating, missed, comment }` (ei istuntoa) |
 | `GET /api/health` | Onko API ja tietokanta käytettävissä |
 | `GET /api/cleanup` | Ajastettu (Vercel Cron, joka yö): poistaa yli viikon vanhat demoistunnot. Vaatii `CRON_SECRET`-avaimen |
 
@@ -161,15 +163,15 @@ Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän saira
 
 ## Testaus
 
-- **60 yksikkötestiä (Vitest)**, joista 14 palvelimelle Postgres-tietokantaa vasten, 7 autopilotille, outboxille ja asiakaslinkille (myös epäselvä viesti, tuntematon numero, ERP poikki ja uudelleenyritys, vastaus vain kerran) ja 6 reunatapauksille (esim. jo hoidetun käynnin uudelleenvaraus, päällekkäinen poissaolo), säännöille, automaattiselle täytölle, painoille, kustannuksille, raportille, viestipalvelun uudelleenyrityksille ja käännöksille: poissa oleva ei saa ehdotusta, allergia estää, ikkunanpesu vain koulutetuille, ajomatka huomioidaan, viikkotunnit eivät ylity, ei päällekkäisyyksiä, kodin tunteva sijoittuu korkeammalle, 30 min raja, uusi aika ei osu viikonloppuun, pyhäpäivään tai klo 8–18 ulkopuolelle.
-- **16 selaintestiä (Playwright)**, joista 4 oikeaa API:a vasten (myös hidas ensimmäinen lataus ja asiakas, jolla ei ole istuntoa): autopilotti tekstiviestistä asiakkaan vahvistukseen, ERP poikki ja uudelleenyritys, koko viisivaiheinen työnkulku esikatseluineen ja kumoamisineen, koko työnkulku kaikkine poikkeuksineen, automaattinen täyttö ja asiakkaan vastaus, painojen säätö, viestien lähetys epävakaalla yhteydellä, raportin lataus, tilan säilyminen ja palautus sekä kielen vaihto.
+- **64 yksikkötestiä (Vitest)**, joista 15 palvelimelle Postgres-tietokantaa vasten, 10 autopilotille, outboxille ja asiakaslinkeille (myös asiakkaan sairastapaus, laatukysely, korjauskäynti ja 24 h raja) (myös epäselvä viesti, tuntematon numero, ERP poikki ja uudelleenyritys, vastaus vain kerran) ja 6 reunatapauksille (esim. jo hoidetun käynnin uudelleenvaraus, päällekkäinen poissaolo), säännöille, automaattiselle täytölle, painoille, kustannuksille, raportille, viestipalvelun uudelleenyrityksille ja käännöksille: poissa oleva ei saa ehdotusta, allergia estää, ikkunanpesu vain koulutetuille, ajomatka huomioidaan, viikkotunnit eivät ylity, ei päällekkäisyyksiä, kodin tunteva sijoittuu korkeammalle, 30 min raja, uusi aika ei osu viikonloppuun, pyhäpäivään tai klo 8–18 ulkopuolelle.
+- **17 selaintestiä (Playwright)**, joista 4 oikeaa API:a vasten (myös hidas ensimmäinen lataus ja asiakas, jolla ei ole istuntoa): esittely, autopilotti tekstiviestistä asiakkaan vahvistukseen, asiakkaan sairastapaus ja laatukysely korjauskäynteineen, ERP poikki ja uudelleenyritys, koko viisivaiheinen työnkulku esikatseluineen ja kumoamisineen, koko työnkulku kaikkine poikkeuksineen, automaattinen täyttö ja asiakkaan vastaus, painojen säätö, viestien lähetys epävakaalla yhteydellä, raportin lataus, tilan säilyminen ja palautus sekä kielen vaihto.
 - **Käsin:** puhelimen ja tietokoneen näytöllä, näppäimistöllä, sivun päivitys.
 - Käytin tekoälytyökalua (Claude Code) koodin kirjoittamisen apuna. Määrittelin säännöt itse, luin koodin ja varmistin toiminnan testeillä sekä käymällä jokaisen näkymän läpi.
 
 ## Keskeneräistä ja seuraavaksi
 
 - Oikea reititys ajomatkoille (nyt arvio linnuntiestä).
-- Asiakkaan sairastapaus sekä 14 päivän peruutussääntö laskutukseen.
+- Peruutussäännöt ja maksut laskutukseen.
 - Kirjautuminen ja roolit sekä integraatio toiminnanohjausjärjestelmän kalentereihin (nyt viitetiedot tulevat esimerkkidatasta).
 - Oikea tekstiviestipalvelu ja webhookin allekirjoituksen tarkistus (nyt simuloitu palvelu).
 - Outboxin toimitus jonolla tai ajastetulla työllä ja tapahtumien muunnos ERP:n omaan rajapintaan (nyt simuloitu ERP).

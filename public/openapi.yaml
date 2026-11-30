@@ -47,13 +47,14 @@ components:
         - { properties: { type: { const: autoAssign }, date: { type: string, format: date } }, required: [type, date] }
         - { properties: { type: { const: customerReply }, visitId: { type: string }, accepted: { type: boolean } }, required: [type, visitId, accepted] }
         - { properties: { type: { const: outboxRetry } }, required: [type] }
+        - { properties: { type: { const: requestFeedback } }, required: [type], description: Sends the quality survey; the server sets the time. }
         - { properties: { type: { enum: [setWeights, setDate, flowGo, flowNew, undo, clearError] } } }
     OutboxEvent:
       type: object
       properties:
         id: { type: integer }
         at: { type: string, description: clock time }
-        type: { enum: [absence.created, absence.removed, visit.opened, visit.assigned, visit.moved, visit.restored, visit.confirmed, visit.updated] }
+        type: { enum: [absence.created, absence.removed, visit.opened, visit.assigned, visit.moved, visit.restored, visit.confirmed, visit.updated, visit.created, visit.removed, visit.rated] }
         ref: { type: string, description: visit or cleaner id }
         data: { type: object }
         status: { enum: [pending, delivered, failed] }
@@ -65,14 +66,17 @@ components:
         customer: { type: string }
         cleaner: { type: string, description: first name only }
         knows: { type: integer, description: earlier visits in this home }
-        kind: { enum: [sub, resched] }
+        kind: { enum: [sub, resched, homeSick, feedback] }
         service: { type: string }
         date: { type: string, format: date }
         start: { type: integer }
         originalDate: { type: string, format: date }
         originalStart: { type: integer }
         durationMin: { type: integer }
-        state: { enum: [waiting, accepted, declined, closed] }
+        state: { enum: [waiting, info, accepted, declined, closed, rated] }
+        canReportSick: { type: boolean }
+        deadline: { type: integer, description: survey only, ms epoch }
+        fix: { type: object, description: survey only, the booked fix visit }
 paths:
   /api/state:
     get:
@@ -130,8 +134,12 @@ paths:
         "200": { description: New state, outbox statuses updated }
   /api/link:
     post:
-      summary: Customer confirmation link (no session; the token is the key)
-      description: Without `accepted` returns the customer's view. With `accepted` records the answer once.
+      summary: Customer link (no session; the token is the key)
+      description: |
+        Without `answer` returns the customer's view. With `answer` records it:
+        `accept` / `decline` a new time (once), `homeSick` moves the visit to the next free
+        time (until the visit day), or a survey object rates the visit within 24 hours of the
+        survey; anything left undone books a free one-hour fix visit. `{ accepted: boolean }` still works.
       requestBody:
         required: true
         content:
@@ -141,7 +149,15 @@ paths:
               required: [token]
               properties:
                 token: { type: string }
-                accepted: { type: boolean }
+                answer:
+                  oneOf:
+                    - { enum: [accept, decline, homeSick] }
+                    - type: object
+                      required: [rating, missed]
+                      properties:
+                        rating: { type: integer, minimum: 1, maximum: 5 }
+                        missed: { type: array, items: { enum: [keittio, kylpyhuone, lattiat, polyt, muu] } }
+                        comment: { type: string, maxLength: 300 }
       responses:
         "200": { description: The view, content: { application/json: { schema: { $ref: "#/components/schemas/LinkView" } } } }
         "404": { description: Unknown token }
