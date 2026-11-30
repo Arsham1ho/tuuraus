@@ -15,7 +15,7 @@ const COPY = {
     start: "Aloita aamu",
     code: "Lähdekoodi",
     journeyH: "Asiakkaan matka",
-    journeyNote: "Demo keskittyy kohtiin 5–6. Muut on kuvattu, jotta näkyy mihin se liittyy.",
+    journeyNote: "Demo kattaa kohdat 5–7. Muut on kuvattu, jotta näkyy mihin se liittyy.",
     journey: [
       ["Hinta-arvio", "Neliöt ja paketti, tilaus verkossa tai puhelimella"],
       ["Arviokäynti", "Kodin läpikäynti, kiinteä kuukausihinta"],
@@ -34,14 +34,17 @@ const COPY = {
       ["Tuuraaja", "Soitellaan läpi, kuka ehtii.", "Ehdokkaat järjestyksessä perusteluineen: vapaa aika ajomatkoineen, osaaminen, allergiat ja tunteeko kodin."],
       ["Asiakas", "Soitto toimistoaikana.", "Viesti on valmiina. Jos aika muuttuu yli 30 min, asiakas vahvistaa linkistä milloin tahansa."],
       ["Toiminnanohjaus", "Muutokset kirjataan vielä toiseen järjestelmään.", "Jokainen muutos lähtee tapahtumana ERP:hen, uudelleenyrityksin ja ilman tuplia."],
+      ["Asiakas sairastuu", "Soitto asiakaspalveluun toimistoaikana.", "Asiakas siirtää käynnin samasta linkistä ja saa uuden ajan heti."],
+      ["Laatutakuu", "Reklamaatio puhelimella tai sähköpostilla.", "Kysely käynnin jälkeen. Jos jotain jäi tekemättä, korjauskäynti varataan heti."],
       ["Virheet", "Väärä merkintä korjataan soittamalla uudelleen.", "Kaiken voi kumota, myös sairausmerkinnän."],
     ],
-    tryH: "Kokeile kolmessa minuutissa",
+    tryH: "Kokeile viidessä minuutissa",
     tryRole: "Olet työvuorosuunnittelija.",
     tryList: [
       "Vastaanota Mikon tekstiviesti. Autopilotti täyttää minkä voi.",
       "Ratkaise loput: valitse tuuraaja tai ehdota uutta aikaa.",
       "Lähetä asiakasviestit ja avaa asiakkaan vahvistuslinkki.",
+      "Lähetä laatukysely ja vastaa asiakkaana: puute varaa korjauskäynnin.",
       "Katso Integraatiot-näkymästä, mitä ERP:hen lähti.",
     ],
     smsFrom: "Mikko K.",
@@ -57,7 +60,7 @@ const COPY = {
     start: "Start the morning",
     code: "Source code",
     journeyH: "The customer's journey",
-    journeyNote: "The demo covers steps 5–6. The rest is shown so you can see where it fits.",
+    journeyNote: "The demo covers steps 5–7. The rest is shown so you can see where it fits.",
     journey: [
       ["Price estimate", "Size and package, ordered online or by phone"],
       ["Assessment visit", "A walk through the home, a fixed monthly price"],
@@ -76,14 +79,17 @@ const COPY = {
       ["Substitute", "Call around to see who has time.", "Ranked candidates with reasons: free time including travel, skills, allergies and whether they know the home."],
       ["Customer", "A phone call during office hours.", "The message is drafted. If the time moves over 30 min, the customer confirms from a link at any hour."],
       ["ERP", "Changes are typed into a second system.", "Every change goes to the ERP as an event, with retries and no duplicates."],
+      ["Customer is ill", "A call to customer service in office hours.", "The customer moves the visit from the same link and gets a new time at once."],
+      ["Quality guarantee", "Complaints by phone or email.", "A survey after the visit. If something was left undone, a fix visit is booked at once."],
       ["Mistakes", "A wrong entry means another round of calls.", "Everything can be undone, even the sick mark."],
     ],
-    tryH: "Try it in three minutes",
+    tryH: "Try it in five minutes",
     tryRole: "You are the shift planner.",
     tryList: [
       "Receive Mikko's text message. The autopilot fills what it can.",
       "Solve the rest: pick a substitute or suggest a new time.",
       "Send the customer messages and open the customer's confirmation link.",
+      "Send the quality survey and answer as the customer: a shortcoming books a fix visit.",
       "Open the Integrations view to see what went to the ERP.",
     ],
     smsFrom: "Mikko K.",
@@ -123,11 +129,11 @@ export function Intro({ onStart }: { onStart: () => void }) {
         <div className="intro-sec-head"><h3 id="j-h">{c.journeyH}</h3><p className="muted">{c.journeyNote}</p></div>
         <ol className="journey">
           {c.journey.map(([h, p], i) => (
-            <li key={h} className={i === 4 || i === 5 ? "here" : undefined}>
+            <li key={h} className={i >= 4 ? "here" : undefined}>
               <span className="j-n">{i + 1}</span>
               <b>{h}</b>
               <span className="j-p">{p}</span>
-              {(i === 4 || i === 5) && <span className="chip j-chip">{c.here}</span>}
+              {i >= 4 && <span className="chip j-chip">{c.here}</span>}
             </li>
           ))}
         </ol>

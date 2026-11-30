@@ -8,7 +8,8 @@ import type { Visit, World } from "../domain/types.js";
  */
 export type EventType =
   | "absence.created" | "absence.removed"
-  | "visit.opened" | "visit.assigned" | "visit.moved" | "visit.restored" | "visit.confirmed" | "visit.updated";
+  | "visit.opened" | "visit.assigned" | "visit.moved" | "visit.restored" | "visit.confirmed" | "visit.updated"
+  | "visit.created" | "visit.removed" | "visit.rated";
 
 export interface OutboxEvent {
   id: number;
@@ -28,6 +29,8 @@ export const OUTBOX_LIMIT = 150;
 const visitData = (v: Visit) => ({
   visitId: v.id, customerId: v.customerId, cleanerId: v.cleanerId, date: v.date, start: v.start, status: v.status,
   needsCustomerConfirm: v.needsCustomerConfirm,
+  ...(v.fixFor ? { fixFor: v.fixFor } : {}),
+  ...(v.feedback ? { rating: v.feedback.rating, missed: v.feedback.missed.join(",") } : {}),
 });
 
 function visitEvent(before: Visit, after: Visit): EventType | null {
@@ -41,6 +44,7 @@ function visitEvent(before: Visit, after: Visit): EventType | null {
   }
   if (before.needsCustomerConfirm && !after.needsCustomerConfirm) return "visit.confirmed";
   if (before.cleanerId !== after.cleanerId || before.date !== after.date || before.start !== after.start) return "visit.updated";
+  if (!before.feedback && after.feedback) return "visit.rated";
   return null;
 }
 
@@ -62,10 +66,13 @@ export function diffEvents(prev: World, next: World, nextId: number, at: string)
     const before = new Map(prev.visits.map((v) => [v.id, v]));
     for (const v of next.visits) {
       const b = before.get(v.id);
-      if (!b || b === v) continue;
+      if (!b) { mk("visit.created", v.id, visitData(v)); continue; }
+      if (b === v) continue;
       const type = visitEvent(b, v);
       if (type) mk(type, v.id, visitData(v));
     }
+    const now = new Set(next.visits.map((v) => v.id));
+    for (const v of prev.visits) if (!now.has(v.id)) mk("visit.removed", v.id, visitData(v));
   }
   return out.map((e, i) => ({ ...e, id: nextId + i }));
 }

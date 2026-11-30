@@ -1,5 +1,5 @@
 import type { Connection } from "../integrations/sms.js";
-import type { LinkView } from "./links.js";
+import type { LinkAnswer, LinkView } from "./links.js";
 import type { Action, State } from "./reducer.js";
 
 /** Browser side of the API. One anonymous session id per browser, so each visitor has their own demo data. */
@@ -39,8 +39,8 @@ export class LinkError extends Error {
 }
 
 /** The customer's page talks to the API with the link token only, never with a planner session. */
-export async function linkApi(token: string, accepted?: boolean): Promise<LinkView> {
-  const res = await fetch("/api/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, accepted }) });
+export async function linkApi(token: string, answer?: LinkAnswer): Promise<LinkView> {
+  const res = await fetch("/api/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, answer }) });
   if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) throw new LinkError(res.status);
   return (await res.json()) as LinkView;
 }

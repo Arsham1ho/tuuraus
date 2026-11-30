@@ -25,7 +25,10 @@ export type LogEvent =
   | { k: "inUnclear"; cleaner: string }
   | { k: "inUnknown"; from: string }
   | { k: "inAlready"; cleaner: string }
-  | { k: "erpFailed"; n: number };
+  | { k: "erpFailed"; n: number }
+  | { k: "homeSick"; customer: string; date: string; start: number; cleaner: string }
+  | { k: "feedbackSent"; n: number }
+  | { k: "feedback"; customer: string; rating: number; fix?: { date: string; start: number; cleaner: string } };
 
 export type ErrorEvent =
   | { k: "cannot"; cleaner: string; reason: RejectReason }
@@ -33,7 +36,8 @@ export type ErrorEvent =
   | { k: "saveFailed" };
 
 export interface MessageData {
-  kind: "sub" | "resched";
+  /** sub/resched: the planner's change; homeSick: moved after the customer reported illness; feedback: quality survey. */
+  kind: "sub" | "resched" | "homeSick" | "feedback";
   customer: string;
   cleaner: string;
   knows: number;
@@ -43,6 +47,8 @@ export interface MessageData {
   originalDate: string;
   originalStart: number;
   needsConfirm: boolean;
+  /** When a survey was sent (ms); the customer has 24 hours to answer. */
+  sentAt?: number;
 }
 
 /* ---------- dictionaries ---------- */
@@ -339,6 +345,34 @@ const fi = {
   cpError: "Vastausta ei voitu tallentaa. Yritä uudelleen.",
   cpLoading: "Ladataan…",
   cpFooter: "Kuvitteellinen demo · ei oikea asiakasviesti",
+  cpLeadHomeSick: "Kiitos ilmoituksesta. Siirsimme käynnin uuteen aikaan:",
+  cpInfo: "Sinun ei tarvitse tehdä mitään. Siivooja tulee sovitusti.",
+  cpSickTitle: "Onko kotona flunssaa?",
+  cpSickText: "Siivoojien terveyden vuoksi käynti siirretään, jos kotona on flunssan oireita. Saat uuden ajan heti.",
+  cpSickBtn: "Kotona on sairautta, siirrä käynti",
+  cpSickAsk: "Siirretäänkö käynti seuraavaan vapaaseen aikaan?",
+  cpSickYes: "Siirrä käynti",
+  cpCancel: "Peru",
+  cpFbTitle: "Miten siivous onnistui?",
+  cpFbLead: (c: string, d: string) => `${c} siivosi kotisi ${d}.`,
+  cpFbRating: "Arvio",
+  cpFbStar: (n: number) => `${n} / 5`,
+  cpFbMissed: "Jäikö jotain tekemättä?",
+  cpAreas: { keittio: "Keittiö", kylpyhuone: "Kylpyhuone", lattiat: "Lattiat", polyt: "Pölyt", muu: "Muu" },
+  cpFbComment: "Lisätietoja (vapaaehtoinen)",
+  cpFbSend: "Lähetä palaute",
+  cpFbDeadline: (d: string, tm: string) => `Vastaa ${d} klo ${tm} mennessä. Korjaamme puutteet veloituksetta, kun niistä kerrotaan 24 tunnin kuluessa.`,
+  cpFbThanks: "Kiitos palautteesta!",
+  cpFbFix: (d: string, tm: string, c: string) => `Varasimme korjauskäynnin ${d} klo ${tm}, siivoojana ${c}. Se on veloitukseton.`,
+  cpFbGood: "Mukava kuulla, että kaikki onnistui.",
+  cpFbClosed: "Palauteaika (24 h) on päättynyt. Ota yhteyttä asiakaspalveluun.",
+  s5Survey: (n: number) => `Lähetä laatukysely (${n})`,
+  s5SurveyHint: "Tuotannossa kysely lähtee automaattisesti, kun käynti on päättynyt. Asiakkaalla on 24 h aikaa kertoa puutteista.",
+  fbSent: "Kysely lähetetty",
+  fbRated: (r: number) => `Arvio ${r}/5`,
+  fbFix: (d: string) => `Korjauskäynti ${d}`,
+  fixShort: "Korjauskäynti",
+  replyHomeSick: "Kotona sairautta",
 };
 
 type Dict = typeof fi;
@@ -614,6 +648,34 @@ const en: Dict = {
   cpError: "Your answer could not be saved. Please try again.",
   cpLoading: "Loading…",
   cpFooter: "Fictional demo · not a real customer message",
+  cpLeadHomeSick: "Thanks for letting us know. We moved the visit to a new time:",
+  cpInfo: "Nothing to do. The cleaner comes as agreed.",
+  cpSickTitle: "Flu at home?",
+  cpSickText: "To protect our cleaners, a visit is moved if someone at home has flu symptoms. You get a new time right away.",
+  cpSickBtn: "Someone is ill, move the visit",
+  cpSickAsk: "Move the visit to the next free time?",
+  cpSickYes: "Move the visit",
+  cpCancel: "Cancel",
+  cpFbTitle: "How did the cleaning go?",
+  cpFbLead: (c: string, d: string) => `${c} cleaned your home on ${d}.`,
+  cpFbRating: "Rating",
+  cpFbStar: (n: number) => `${n} / 5`,
+  cpFbMissed: "Was anything left undone?",
+  cpAreas: { keittio: "Kitchen", kylpyhuone: "Bathroom", lattiat: "Floors", polyt: "Dusting", muu: "Other" },
+  cpFbComment: "Details (optional)",
+  cpFbSend: "Send feedback",
+  cpFbDeadline: (d: string, tm: string) => `Answer by ${d} at ${tm}. We fix shortcomings free of charge when told within 24 hours.`,
+  cpFbThanks: "Thanks for the feedback!",
+  cpFbFix: (d: string, tm: string, c: string) => `We booked a fix visit on ${d} at ${tm} with ${c}. It is free of charge.`,
+  cpFbGood: "Glad to hear everything went well.",
+  cpFbClosed: "The 24-hour feedback window has closed. Please contact customer service.",
+  s5Survey: (n: number) => `Send quality survey (${n})`,
+  s5SurveyHint: "In production the survey goes out automatically when the visit ends. The customer has 24 h to report shortcomings.",
+  fbSent: "Survey sent",
+  fbRated: (r: number) => `Rated ${r}/5`,
+  fbFix: (d: string) => `Fix visit ${d}`,
+  fixShort: "Fix visit",
+  replyHomeSick: "Illness at home",
 };
 
 /* ---------- text builders ---------- */
@@ -696,6 +758,14 @@ export function makeT(lang: Lang) {
         return lang === "fi" ? `Tekstiviesti henkilöltä ${e.cleaner} ei ollut sairausilmoitus, joten mitään ei muutettu.` : `The text from ${e.cleaner} was not a sick report, so nothing was changed.`;
       case "inUnknown":
         return lang === "fi" ? `Tekstiviesti tuntemattomasta numerosta ${e.from} ohitettiin.` : `A text from an unknown number ${e.from} was ignored.`;
+      case "homeSick":
+        return lang === "fi" ? `${e.customer}: kotona sairautta, käynti siirtyi ${date(e.date)} klo ${time(e.start)} (${e.cleaner}). Odottaa asiakkaan vahvistusta.` : `${e.customer}: illness at home, the visit moved to ${date(e.date)} at ${time(e.start)} (${e.cleaner}). Awaiting the customer's confirmation.`;
+      case "feedbackSent":
+        return lang === "fi" ? `Laatukysely lähetetty ${e.n} asiakkaalle.` : `Quality survey sent to ${e.n} ${e.n === 1 ? "customer" : "customers"}.`;
+      case "feedback":
+        return e.fix
+          ? (lang === "fi" ? `${e.customer} arvioi käynnin ${e.rating}/5 ja kertoi puutteista. Korjauskäynti varattu ${date(e.fix.date)} klo ${time(e.fix.start)} (${e.fix.cleaner}).` : `${e.customer} rated the visit ${e.rating}/5 and reported shortcomings. Fix visit booked for ${date(e.fix.date)} at ${time(e.fix.start)} (${e.fix.cleaner}).`)
+          : (lang === "fi" ? `${e.customer} arvioi käynnin ${e.rating}/5.` : `${e.customer} rated the visit ${e.rating}/5.`);
       case "inAlready":
         return lang === "fi" ? `${e.cleaner} on jo merkitty poissaolevaksi tänään.` : `${e.cleaner} is already marked absent today.`;
       case "erpFailed":
@@ -712,17 +782,29 @@ export function makeT(lang: Lang) {
 
   const message = (m: MessageData, url?: string): string => {
     const c = first(m.cleaner);
+    if (m.kind === "feedback") {
+      return lang === "fi"
+        ? `Hei ${m.customer}! ${c} siivosi kotisi ${date(m.date)}. Miten onnistui? Jos jotain jäi tekemättä, kerro 24 tunnin kuluessa, niin korjaamme sen veloituksetta${url ? `: ${url}` : "."} Ystävällisin terveisin, asiakaspalvelu`
+        : `Hi ${m.customer}! ${c} cleaned your home on ${date(m.date)}. How did it go? If anything was left undone, tell us within 24 hours and we'll fix it free of charge${url ? `: ${url}` : "."} Kind regards, Customer service`;
+    }
+    if (m.kind === "homeSick") {
+      const who = m.isRegular ? (lang === "fi" ? `vakiosiivoojasi ${c}` : `your regular cleaner ${c}`) : c;
+      return lang === "fi"
+        ? `Hei ${m.customer}! Kiitos ilmoituksesta ja pikaista paranemista. Siirsimme käynnin ${date(m.originalDate)} uuteen aikaan ${date(m.date)} klo ${time(m.start)}, siivoojana ${who}.${url ? ` Vahvista tai pyydä muuta aikaa: ${url}` : ""} Ystävällisin terveisin, asiakaspalvelu`
+        : `Hi ${m.customer}! Thanks for letting us know, and get well soon. We moved the visit on ${date(m.originalDate)} to ${date(m.date)} at ${time(m.start)}, cleaned by ${who}.${url ? ` Confirm or ask for another time: ${url}` : ""} Kind regards, Customer service`;
+    }
+    const sickLink = url && !m.needsConfirm ? (lang === "fi" ? ` Jos kotona on sairautta, voit siirtää käynnin: ${url}` : ` If someone at home is ill, you can move the visit: ${url}`) : "";
     if (m.kind === "sub") {
       if (lang === "fi") {
         const who = m.knows > 0 ? `${c}, joka on siivonnut kotisi aiemmin,` : c;
         const when = m.start === m.originalStart ? `sovittuun aikaan klo ${time(m.start)}` : `klo ${time(m.start)} (sovittu aika oli klo ${time(m.originalStart)})`;
         const conf = m.needsConfirm ? (url ? ` Aika muuttuu yli puoli tuntia, joten vahvistathan, sopiiko uusi aika ja oven avaus: ${url}` : " Aika muuttuu yli puoli tuntia, joten vahvistathan vastaamalla tähän viestiin, sopiiko uusi aika ja oven avaus.") : "";
-        return `Hei ${m.customer}! Vakiosiivoojasi ei valitettavasti pääse ${date(m.date)} sovitulle käynnille. Kotisi siivoaa ${who} ${when}.${conf} Ystävällisin terveisin, asiakaspalvelu`;
+        return `Hei ${m.customer}! Vakiosiivoojasi ei valitettavasti pääse ${date(m.date)} sovitulle käynnille. Kotisi siivoaa ${who} ${when}.${conf}${sickLink} Ystävällisin terveisin, asiakaspalvelu`;
       }
       const who = m.knows > 0 ? `${c}, who has cleaned your home before,` : c;
       const when = m.start === m.originalStart ? `at the agreed time, ${time(m.start)}` : `at ${time(m.start)} (the agreed time was ${time(m.originalStart)})`;
       const conf = m.needsConfirm ? (url ? ` The time changes by more than half an hour, so please confirm that the new time and door access work for you: ${url}` : " The time changes by more than half an hour, so please reply to confirm that the new time and door access work for you.") : "";
-      return `Hi ${m.customer}! Unfortunately your regular cleaner can't make it to the visit on ${date(m.date)}. Your home will be cleaned by ${who} ${when}.${conf} Kind regards, Customer service`;
+      return `Hi ${m.customer}! Unfortunately your regular cleaner can't make it to the visit on ${date(m.date)}. Your home will be cleaned by ${who} ${when}.${conf}${sickLink} Kind regards, Customer service`;
     }
     if (lang === "fi") {
       const who = m.isRegular ? `vakiosiivoojasi ${c}` : c;

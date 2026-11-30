@@ -52,6 +52,22 @@ export interface Visit {
   needsCustomerConfirm: boolean;
   /** Estimated driving cost of the substitute, saved when one is chosen. */
   driveCost?: DriveCost;
+  /** Moved because someone at the customer's home was sick (reported from the customer's link). */
+  homeSick?: boolean;
+  /** A free extra visit that fixes what the customer reported missing after visit `fixFor`. */
+  fixFor?: string;
+  /** The customer's answer to the quality survey after the visit. */
+  feedback?: Feedback;
+}
+
+/** Parts of the home a customer can say were left undone. */
+export const AREAS = ["keittio", "kylpyhuone", "lattiat", "polyt", "muu"] as const;
+export type Area = (typeof AREAS)[number];
+
+export interface Feedback {
+  rating: number; // 1-5
+  missed: Area[];
+  comment?: string;
 }
 
 export interface DriveCost {

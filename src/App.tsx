@@ -140,7 +140,7 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
 
   const toastText = toast === "copied" ? t.copied : toast === "log" && state.log[0] ? t.log(state.log[0].ev) : "";
   const lastKind = toast === "log" ? state.log[0]?.ev.k : undefined;
-  const toastTone = lastKind === "smsRetry" || lastKind === "declined" || lastKind === "inUnclear" || lastKind === "inUnknown" || lastKind === "inAlready" ? "warn"
+  const toastTone = lastKind === "smsRetry" || lastKind === "declined" || lastKind === "inUnclear" || lastKind === "inUnknown" || lastKind === "inAlready" || lastKind === "homeSick" || (lastKind === "feedback" && state.log[0]?.ev.k === "feedback" && !!state.log[0].ev.fix) ? "warn"
     : lastKind === "smsGaveUp" || lastKind === "erpFailed" ? "bad" : "good";
   const canUndo = toast === "log" && !!state.undo && lastKind !== "undone";
   const showPreview = visit?.status === "avoin" || (!selection && flow.step === 3);

@@ -2,9 +2,10 @@
 import { buildWorld, DEMO_TODAY } from "../data/seed.js";
 import { autoAssign } from "../domain/auto.js";
 import { RULES, WEIGHTS } from "../domain/rules.js";
-import { evaluate } from "../domain/substitutes.js";
+import { nextFreeSlots } from "../domain/reschedule.js";
+import { evaluate, rankSubstitutes } from "../domain/substitutes.js";
 import { inRange, nextWorkingDay } from "../domain/time.js";
-import type { Visit, Weights, World } from "../domain/types.js";
+import { AREAS, type Area, type Feedback, type Visit, type Weights, type World } from "../domain/types.js";
 import type { ErrorEvent, LogEvent, MessageData } from "../i18n.js";
 import { normalizePhone, parseSickText } from "../integrations/inbound.js";
 import { diffEvents, OUTBOX_LIMIT, type OutboxEvent } from "../integrations/outbox.js";
@@ -21,7 +22,7 @@ export interface Message {
   /** Token of the customer's confirmation page, for messages that ask the customer to confirm. */
   link?: string;
   /** The customer's answer through that page. */
-  reply?: "accepted" | "declined";
+  reply?: "accepted" | "declined" | "homeSick" | "rated";
 }
 
 /** A text message a cleaner sent to the office number, and what the autopilot did with it. */
@@ -78,6 +79,9 @@ export type Action =
   | { type: "reschedule"; visitId: string; date: string; start: number; cleanerId: string }
   | { type: "autoAssign"; date: string }
   | { type: "customerReply"; visitId: string; accepted: boolean }
+  | { type: "customerSick"; visitId: string }
+  | { type: "requestFeedback"; at: number }
+  | { type: "customerFeedback"; visitId: string; rating: number; missed: Area[]; comment?: string; at: number }
   | { type: "setWeights"; weights: Weights }
   | { type: "msgUpdate"; id: string; status: Message["status"]; attempts: number; ev?: LogEvent }
   | { type: "inboundSms"; from: string; text: string }
@@ -111,6 +115,37 @@ function replaceVisit(w: World, v: Visit): World {
 /** Planning changes can be undone once; sending messages and navigation cannot. */
 const UNDOABLE = new Set<Action["type"]>(["markSick", "undoSick", "assign", "reschedule", "autoAssign", "customerReply", "inboundSms"]);
 
+const NOT_UNDOABLE_PAST = new Set<Action["type"]>(["msgUpdate", "outboxUpdate", "customerSick", "requestFeedback", "customerFeedback"]);
+
+/** The customer has this long to report shortcomings after the survey is sent. */
+export const FEEDBACK_WINDOW_MS = 24 * 3600_000;
+
+/**
+ * A free extra visit for what the customer reported missing: one hour, on the next
+ * working days. The regular cleaner is preferred (knows the home), then whoever did
+ * the visit, then the best ranked substitute.
+ */
+function planFix(w: World, v: Visit, weights: Weights): Visit | null {
+  const regular = w.customers.find((c) => c.id === v.customerId)?.regularCleanerId;
+  let date = v.date < DEMO_TODAY ? DEMO_TODAY : v.date;
+  for (let i = 0; i < RULES.rescheduleDays; i++) {
+    date = nextWorkingDay(date);
+    const draft: Visit = {
+      id: `${v.id}-fix`, customerId: v.customerId, cleanerId: null, plannedCleanerId: "", date, start: v.originalStart,
+      originalDate: date, originalStart: v.originalStart, durationMin: 60, service: v.service, status: "suunniteltu",
+      needsCustomerConfirm: false, fixFor: v.id,
+    };
+    for (const id of [regular, v.cleanerId]) {
+      const c = w.cleaners.find((x) => x.id === id);
+      const e = c && evaluate(w, draft, c, date, weights);
+      if (e?.ok) return { ...draft, cleanerId: c!.id, plannedCleanerId: c!.id, start: e.start, originalStart: e.start };
+    }
+    const best = rankSubstitutes(w, draft, date, weights).candidates[0];
+    if (best) return { ...draft, cleanerId: best.cleaner.id, plannedCleanerId: best.cleaner.id, start: best.start, originalStart: best.start };
+  }
+  return null;
+}
+
 /** Adds an outbox event for every visit or absence that changed. */
 function withEvents(prev: State, next: State): State {
   const ev = diffEvents(prev.world, next.world, (prev.outbox[0]?.id ?? 0) + 1, now());
@@ -130,7 +165,8 @@ export function reducer(s: State, a: Action): State {
   if (next === s) return s;
   const out = withEvents(s, next);
   if (UNDOABLE.has(a.type) && !out.error) return { ...out, undo: { ...s, undo: undefined } };
-  if (a.type === "msgUpdate" || a.type === "outboxUpdate") return { ...out, undo: undefined };
+  // Sent messages and the customer's own answers cannot be taken back by the planner's undo.
+  if (NOT_UNDOABLE_PAST.has(a.type)) return { ...out, undo: undefined };
   return out;
 }
 
@@ -246,8 +282,67 @@ function apply(s: State, a: Action): State {
         return { ...s, messages, world: replaceVisit(w, { ...v, needsCustomerConfirm: false }), log: addLog(s, { k: "confirmed", customer: cust }) };
       }
       // Declined: the visit goes back to its original time with nobody on it, ready for another choice.
-      const back: Visit = { ...v, cleanerId: null, status: "avoin", date: v.originalDate, start: v.originalStart, needsCustomerConfirm: false, driveCost: undefined };
+      // A visit moved for illness at home stays on its new day: the old one is not possible.
+      const back: Visit = v.homeSick
+        ? { ...v, cleanerId: null, status: "avoin", needsCustomerConfirm: false, driveCost: undefined }
+        : { ...v, cleanerId: null, status: "avoin", date: v.originalDate, start: v.originalStart, needsCustomerConfirm: false, driveCost: undefined };
       return { ...s, messages, world: replaceVisit(w, back), date: v.originalDate, log: addLog(s, { k: "declined", customer: cust }) };
+    }
+
+    case "customerSick": {
+      // Someone at home is ill: move the visit to the next free time, the regular cleaner first.
+      const v = w.visits.find((x) => x.id === a.visitId);
+      if (!v || v.status === "avoin" || v.homeSick || v.fixFor || v.date < DEMO_TODAY) return s;
+      const slot = nextFreeSlots(w, { ...v, cleanerId: null }, 1, s.weights)[0];
+      if (!slot) return s;
+      const nv: Visit = { ...v, date: slot.date, start: slot.start, cleanerId: slot.cleanerId, status: "siirretty", needsCustomerConfirm: true, homeSick: true, driveCost: undefined };
+      const cust = customerOf(w, v);
+      const latest = s.messages.find((m) => m.visitId === v.id && m.data.kind !== "feedback");
+      const marked = s.messages.map((m) => (m === latest ? { ...m, reply: "homeSick" as const } : m));
+      // Shown to the customer at once on their page (in production also sent as a text).
+      const msg: Message = {
+        id: `msg-${v.id}-${s.messages.length}`, visitId: v.id, status: "sent", attempts: 0,
+        data: { kind: "homeSick", customer: cust.name, cleaner: slot.cleanerName, knows: slot.knows, isRegular: slot.isRegular, date: nv.date, start: nv.start, originalDate: v.date, originalStart: v.start, needsConfirm: true },
+      };
+      return {
+        ...s, world: replaceVisit(w, nv), messages: [msg, ...marked], error: null,
+        log: addLog(s, { k: "homeSick", customer: cust.name, date: nv.date, start: nv.start, cleaner: slot.cleanerName }),
+      };
+    }
+
+    case "requestFeedback": {
+      // A short survey after every visit a substitute did (or that moved), once the time is settled.
+      const asked = new Set(s.messages.filter((m) => m.data.kind === "feedback").map((m) => m.visitId));
+      const due = w.visits.filter((v) => (v.status === "tuurattu" || v.status === "siirretty") && v.cleanerId && !v.needsCustomerConfirm && !asked.has(v.id));
+      if (!due.length) return s;
+      const msgs: Message[] = due.map((v) => ({
+        id: `fb-${v.id}`, visitId: v.id, status: "sent", attempts: 0,
+        data: { kind: "feedback", customer: customerOf(w, v).name, cleaner: nameOf(w, v.cleanerId), knows: 0, isRegular: false, date: v.date, start: v.start, originalDate: v.originalDate, originalStart: v.originalStart, needsConfirm: false, sentAt: a.at },
+      }));
+      return { ...s, messages: [...msgs, ...s.messages], log: addLog(s, { k: "feedbackSent", n: msgs.length }) };
+    }
+
+    case "customerFeedback": {
+      const v = w.visits.find((x) => x.id === a.visitId);
+      const m = s.messages.find((x) => x.visitId === a.visitId && x.data.kind === "feedback");
+      // One answer, within 24 hours of the survey.
+      if (!v || !m || m.reply || a.at - (m.data.sentAt ?? 0) > FEEDBACK_WINDOW_MS) return s;
+      if (!Number.isInteger(a.rating) || a.rating < 1 || a.rating > 5) return s;
+      const missed = AREAS.filter((x) => a.missed.includes(x));
+      const comment = a.comment?.trim().slice(0, 300);
+      const feedback: Feedback = { rating: a.rating, missed, ...(comment ? { comment } : {}) };
+      let world = replaceVisit(w, { ...v, feedback });
+      let fix: { date: string; start: number; cleaner: string } | undefined;
+      // Something left undone (or a poor rating): book a free fix visit right away.
+      if (missed.length || a.rating <= 2) {
+        const fv = planFix(world, v, s.weights);
+        if (fv) {
+          world = { ...world, visits: [...world.visits, fv] };
+          fix = { date: fv.date, start: fv.start, cleaner: nameOf(w, fv.cleanerId) };
+        }
+      }
+      const messages = s.messages.map((x) => (x === m ? { ...x, reply: "rated" as const } : x));
+      return { ...s, world, messages, error: null, log: addLog(s, { k: "feedback", customer: customerOf(w, v).name, rating: a.rating, ...(fix ? { fix } : {}) }) };
     }
 
     case "inboundSms": {

@@ -48,7 +48,7 @@ export function Messages({ messages, conn, setConn, send, emptyText }: Props) {
               {m.link && (
                 <div className="msg-link">
                   <a className="link" href={`/v/${m.link}`} target="_blank" rel="noopener">{t.customerView}</a>
-                  {m.reply && <span className={`chip reply-${m.reply}`}>{m.reply === "accepted" ? t.cpAccept : t.cpDecline}</span>}
+                  {m.reply && m.reply !== "rated" && <span className={`chip reply-${m.reply}`}>{m.reply === "accepted" ? t.cpAccept : m.reply === "declined" ? t.cpDecline : t.replyHomeSick}</span>}
                 </div>
               )}
               {m.status === "failed" && (

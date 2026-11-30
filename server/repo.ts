@@ -12,7 +12,13 @@ import type { Db } from "./db.js";
 type VisitRow = {
   id: string; customer_id: string; cleaner_id: string | null; planned_cleaner_id: string; date: string;
   start_min: number; original_date: string; original_start: number; duration_min: number; service: string;
-  status: string; needs_confirm: boolean; drive_cost: Visit["driveCost"] | null;
+  status: string; needs_confirm: boolean; drive_cost: Visit["driveCost"] | null; extra: Pick<Visit, "homeSick" | "fixFor" | "feedback"> | null;
+};
+
+/** Optional visit fields live in one json column. */
+const extraOf = (v: Visit) => {
+  const e = { homeSick: v.homeSick, fixFor: v.fixFor, feedback: v.feedback };
+  return Object.values(e).some((x) => x !== undefined) ? JSON.stringify(e) : null;
 };
 
 const toVisit = (r: VisitRow): Visit => ({
@@ -20,16 +26,18 @@ const toVisit = (r: VisitRow): Visit => ({
   date: r.date, start: Number(r.start_min), originalDate: r.original_date, originalStart: Number(r.original_start),
   durationMin: Number(r.duration_min), service: r.service as Visit["service"], status: r.status as Visit["status"],
   needsCustomerConfirm: !!r.needs_confirm, ...(r.drive_cost ? { driveCost: r.drive_cost } : {}),
+  ...(r.extra?.homeSick ? { homeSick: true } : {}), ...(r.extra?.fixFor ? { fixFor: r.extra.fixFor } : {}),
+  ...(r.extra?.feedback ? { feedback: r.extra.feedback } : {}),
 });
 
 const visitParams = (sid: string, v: Visit) => [
   sid, v.id, v.customerId, v.cleanerId, v.plannedCleanerId, v.date, v.start, v.originalDate, v.originalStart,
-  v.durationMin, v.service, v.status, v.needsCustomerConfirm, v.driveCost ? JSON.stringify(v.driveCost) : null,
+  v.durationMin, v.service, v.status, v.needsCustomerConfirm, v.driveCost ? JSON.stringify(v.driveCost) : null, extraOf(v),
 ];
-const VISIT_COLS = "session_id, id, customer_id, cleaner_id, planned_cleaner_id, date, start_min, original_date, original_start, duration_min, service, status, needs_confirm, drive_cost";
+const VISIT_COLS = "session_id, id, customer_id, cleaner_id, planned_cleaner_id, date, start_min, original_date, original_start, duration_min, service, status, needs_confirm, drive_cost, extra";
 
 async function insertVisits(db: Db, sid: string, visits: Visit[]) {
-  const per = 14;
+  const per = 15;
   for (let i = 0; i < visits.length; i += 50) {
     const chunk = visits.slice(i, i + 50);
     const values = chunk.map((_, j) => `(${Array.from({ length: per }, (_, k) => `$${j * per + k + 1}`).join(", ")})`).join(", ");
@@ -97,12 +105,18 @@ export async function saveState(db: Db, sid: string, prev: State, next: State): 
     [sid, next.date, JSON.stringify(next.flow), JSON.stringify(next.weights), next.undo ? JSON.stringify({ ...next.undo, undo: undefined }) : null]);
 
   const before = new Map(prev.world.visits.map((v) => [v.id, v]));
+  // New visits (a fix visit) are inserted; visits gone after an undo are deleted.
+  const added = next.world.visits.filter((v) => !before.has(v.id));
+  if (added.length) await insertVisits(db, sid, added);
+  const kept = new Set(next.world.visits.map((v) => v.id));
+  for (const v of prev.world.visits) if (!kept.has(v.id)) await db.query("delete from visits where session_id = $1 and id = $2", [sid, v.id]);
   for (const v of next.world.visits) {
-    if (same(before.get(v.id), v)) continue;
+    const b = before.get(v.id);
+    if (!b || same(b, v)) continue;
     await db.query(
-      `update visits set cleaner_id = $3, date = $4, start_min = $5, status = $6, needs_confirm = $7, drive_cost = $8
+      `update visits set cleaner_id = $3, date = $4, start_min = $5, status = $6, needs_confirm = $7, drive_cost = $8, extra = $9
        where session_id = $1 and id = $2`,
-      [sid, v.id, v.cleanerId, v.date, v.start, v.status, v.needsCustomerConfirm, v.driveCost ? JSON.stringify(v.driveCost) : null],
+      [sid, v.id, v.cleanerId, v.date, v.start, v.status, v.needsCustomerConfirm, v.driveCost ? JSON.stringify(v.driveCost) : null, extraOf(v)],
     );
   }
 

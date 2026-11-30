@@ -64,7 +64,7 @@ test("the server runs the autopilot and the customer answers through the link wi
   await page.getByRole("button", { name: "Vastaanota viesti" }).click();
   await expect(page.getByRole("heading", { name: "Autopilotti hoiti 2/3 käyntiä" })).toBeVisible();
   await page.getByRole("button", { name: /^Vaihe 4/ }).click();
-  const href = await page.locator(".msg-link a").first().getAttribute("href");
+  const href = await page.locator(".msg").filter({ hasText: "Rantanen" }).locator(".msg-link a").getAttribute("href");
   expect(href).toMatch(/^\/v\/[\w-]{20,}$/);
 
   // A different browser: no planner session at all.

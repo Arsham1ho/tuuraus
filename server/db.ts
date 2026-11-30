@@ -110,6 +110,7 @@ export const SCHEMA = [
   // Added later: customer links, the ERP outbox and incoming texts. Safe to run on an existing database.
   `alter table messages add column if not exists link text`,
   `alter table messages add column if not exists reply text`,
+  `alter table visits add column if not exists extra jsonb`,
   `create table if not exists links (
     token text primary key,
     session_id text not null,

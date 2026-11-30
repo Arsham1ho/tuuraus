@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_TODAY } from "../data/seed.js";
-import { linkView, localToken, withLinks } from "../state/links.js";
-import { initialState, reducer, type State } from "../state/reducer.js";
+import { linkAction, linkView, localToken, parseAnswer, withLinks } from "../state/links.js";
+import { initialState, reducer, type Action, type State } from "../state/reducer.js";
 import { deliverEvents } from "./erp.js";
 import { parseSickText } from "./inbound.js";
 import { FakeGateway } from "./sms.js";
@@ -79,16 +79,75 @@ describe("outbox for the ERP", () => {
   });
 });
 
-describe("customer confirmation link", () => {
-  it("only messages that need an answer get a link, and it can be answered once", () => {
+describe("customer links", () => {
+  const confirmLink = (s: State) => s.messages.find((m) => m.data.needsConfirm)!;
+
+  it("every message gets a link; a change that needs an answer can be answered once", () => {
     const s1 = text(initialState(), MIKKO, "sairas");
-    const linked = s1.messages.filter((m) => m.link);
-    expect(linked).toHaveLength(1);
-    const token = linked[0].link!;
-    expect(linkView(s1, token)).toMatchObject({ customer: "Rantanen", cleaner: "Tero", state: "waiting" });
-    const s2 = reducer(s1, { type: "customerReply", visitId: linked[0].visitId, accepted: true });
-    expect(linkView(s2, token)!.state).toBe("accepted");
-    expect(reducer(s2, { type: "customerReply", visitId: linked[0].visitId, accepted: false })).toBe(s2);
+    expect(s1.messages.every((m) => m.link)).toBe(true);
+    const m = confirmLink(s1);
+    expect(linkView(s1, m.link!)).toMatchObject({ customer: "Rantanen", cleaner: "Tero", state: "waiting" });
+    const info = s1.messages.find((x) => !x.data.needsConfirm)!;
+    expect(linkView(s1, info.link!)).toMatchObject({ state: "info", canReportSick: true });
+    const s2 = reducer(s1, { type: "customerReply", visitId: m.visitId, accepted: true });
+    expect(linkView(s2, m.link!)!.state).toBe("accepted");
+    expect(linkAction(s2, m.link!, "decline")).toBe("conflict");
     expect(linkView(s2, "nope")).toBeNull();
+  });
+
+  it("illness at home moves the visit to the next free time and asks the customer to confirm", () => {
+    const s1 = text(initialState(), MIKKO, "sairas");
+    const info = s1.messages.find((x) => !x.data.needsConfirm)!;
+    const action = linkAction(s1, info.link!, "homeSick");
+    expect(action).toEqual({ type: "customerSick", visitId: info.visitId });
+    const s2 = withLinks(s1, reducer(s1, action as Action), localToken);
+    const v = s2.world.visits.find((x) => x.id === info.visitId)!;
+    expect(v).toMatchObject({ status: "siirretty", homeSick: true, needsCustomerConfirm: true });
+    expect(v.date > DEMO_TODAY).toBe(true);
+    // The old link now shows the new proposal; reporting twice is not possible.
+    expect(linkView(s2, info.link!)).toMatchObject({ kind: "homeSick", state: "waiting", canReportSick: false, date: v.date });
+    expect(linkAction(s2, info.link!, "homeSick")).toBe("conflict");
+    // The planner cannot undo the customer's report, and the ERP hears about the move.
+    expect(s2.undo).toBeUndefined();
+    expect(s2.outbox[0]).toMatchObject({ type: "visit.moved", ref: info.visitId });
+    // Declining keeps the new day (the old one is not possible) and opens the visit.
+    const s3 = reducer(s2, linkAction(s2, info.link!, "decline") as Action);
+    expect(s3.world.visits.find((x) => x.id === info.visitId)).toMatchObject({ status: "avoin", date: v.date });
+  });
+
+  it("a survey answer with something left undone books a free fix visit, within 24 hours only", () => {
+    let s = text(initialState(), MIKKO, "sairas");
+    s = reducer(s, { type: "customerReply", visitId: confirmLink(s).visitId, accepted: true });
+    const T0 = 1_000_000;
+    s = withLinks(s, reducer(s, { type: "requestFeedback", at: T0 }), localToken);
+    const surveys = s.messages.filter((m) => m.data.kind === "feedback");
+    expect(surveys).toHaveLength(2);
+    expect(reducer(s, { type: "requestFeedback", at: T0 })).toBe(s); // asked once per visit
+
+    const [a, b] = surveys;
+    expect(linkView(s, a.link!, T0)).toMatchObject({ kind: "feedback", state: "waiting" });
+    expect(linkView(s, a.link!, T0 + 25 * 3600_000)!.state).toBe("closed");
+    expect(linkAction(s, a.link!, { rating: 4, missed: [] }, T0 + 25 * 3600_000)).toBe("conflict");
+
+    const good = reducer(s, linkAction(s, a.link!, { rating: 5, missed: [] }, T0 + 60_000) as Action);
+    expect(good.world.visits.some((v) => v.fixFor)).toBe(false);
+    expect(good.outbox[0]).toMatchObject({ type: "visit.rated" });
+
+    const bad = reducer(good, linkAction(good, b.link!, { rating: 3, missed: ["kylpyhuone"], comment: "Suihku jäi" }, T0 + 60_000) as Action);
+    const fix = bad.world.visits.find((v) => v.fixFor === b.visitId)!;
+    expect(fix).toMatchObject({ durationMin: 60, status: "suunniteltu" });
+    expect(fix.date > DEMO_TODAY).toBe(true);
+    expect(linkView(bad, b.link!, T0)).toMatchObject({ state: "rated", fix: { date: fix.date } });
+    expect(bad.outbox.some((e) => e.type === "visit.created" && e.ref === fix.id)).toBe(true);
+    expect(bad.log[0].ev).toMatchObject({ k: "feedback", rating: 3, fix: { date: fix.date } });
+    expect(linkAction(bad, b.link!, { rating: 1, missed: [] }, T0)).toBe("conflict");
+  });
+
+  it("rejects malformed answers", () => {
+    expect(parseAnswer("accept")).toBe("accept");
+    expect(parseAnswer({ rating: 6, missed: [] })).toBeNull();
+    expect(parseAnswer({ rating: 3, missed: ["garage"] })).toBeNull();
+    expect(parseAnswer({ rating: 3, missed: [], comment: "x".repeat(301) })).toBeNull();
+    expect(parseAnswer("drop table")).toBeNull();
   });
 });

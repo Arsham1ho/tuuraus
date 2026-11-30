@@ -132,14 +132,39 @@ describe("integrations on the server", () => {
 
   it("the customer answers through the link, without a session, once", async () => {
     const s = await receiveSms(db, "session-link", "+358 40 000 0001", "sairas");
-    const token = s.messages.find((m) => m.link)!.link!;
+    const confirm = s.messages.find((m) => m.data.needsConfirm)!;
+    const token = confirm.link!;
     expect(token).toMatch(/^[\w-]{20,}$/);
     expect(await getLink(db, token)).toMatchObject({ customer: "Rantanen", state: "waiting" });
-    expect(await answerLink(db, token, false)).toMatchObject({ state: "declined" });
-    await expect(answerLink(db, token, true)).rejects.toThrow(Conflict);
+    expect(await answerLink(db, token, "decline")).toMatchObject({ state: "declined" });
+    await expect(answerLink(db, token, "accept")).rejects.toThrow(Conflict);
+    await expect(answerLink(db, token, { rating: 9 })).rejects.toThrow(BadRequest);
     const after = await getState(db, "session-link");
-    expect(after.world.visits.find((v) => v.id === s.messages.find((m) => m.link)!.visitId)!.status).toBe("avoin");
+    expect(after.world.visits.find((v) => v.id === confirm.visitId)!.status).toBe("avoin");
     expect(await getLink(db, "x".repeat(22))).toBeNull();
     expect(await getLink(db, "../../etc")).toBeNull();
+  });
+
+  it("illness at home and the quality survey work end to end, and a fix visit is saved", async () => {
+    const sid = "session-quality";
+    let s = await receiveSms(db, sid, "+358 40 000 0001", "sairas");
+    const info = s.messages.find((m) => !m.data.needsConfirm)!;
+    const confirm = s.messages.find((m) => m.data.needsConfirm)!;
+    // Illness at home: the visit moves, and the new message gets its own stored link.
+    expect(await answerLink(db, info.link!, "homeSick")).toMatchObject({ kind: "homeSick", state: "waiting" });
+    s = await getState(db, sid);
+    const moved = s.messages.find((m) => m.data.kind === "homeSick")!;
+    expect(await getLink(db, moved.link!)).toMatchObject({ kind: "homeSick" });
+    await expect(answerLink(db, info.link!, "homeSick")).rejects.toThrow(Conflict);
+
+    await answerLink(db, confirm.link!, "accept");
+    s = await runCommand(db, sid, parseAction({ type: "requestFeedback", at: 0 }));
+    const survey = s.messages.find((m) => m.data.kind === "feedback" && m.visitId === confirm.visitId)!;
+    expect(survey.data.sentAt).toBeGreaterThan(Date.now() - 60_000); // the server's clock, not the client's
+    expect(await answerLink(db, survey.link!, { rating: 2, missed: ["lattiat"] })).toMatchObject({ state: "rated", fix: { cleaner: expect.any(String) } });
+    const saved = await getState(db, sid);
+    const fix = saved.world.visits.find((v) => v.fixFor === confirm.visitId)!;
+    expect(fix).toMatchObject({ durationMin: 60 });
+    expect(saved.world.visits.find((v) => v.id === confirm.visitId)!.feedback).toEqual({ rating: 2, missed: ["lattiat"] });
   });
 });

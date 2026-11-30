@@ -28,6 +28,7 @@ interface Props {
 
 function statusLabel(v: Visit, t: T): string | null {
   if (v.status === "avoin") return t.noCleaner;
+  if (v.fixFor) return t.fixShort;
   if (v.needsCustomerConfirm) return t.confirmShort;
   if (v.status === "tuurattu") return t.substitute;
   if (v.status === "siirretty") return t.moved;

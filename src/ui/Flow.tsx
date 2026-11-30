@@ -161,6 +161,8 @@ export function StepPanel(p: PanelProps) {
 
   // step 5
   const waiting = aff.filter((v) => v.needsCustomerConfirm);
+  const surveyOf = (id: string) => state.messages.find((m) => m.visitId === id && m.data.kind === "feedback");
+  const surveyDue = world.visits.filter((v) => (v.status === "tuurattu" || v.status === "siirretty") && v.cleanerId && !v.needsCustomerConfirm && !surveyOf(v.id)).length;
   const cost = aff.reduce((sum, v) => sum + (v.driveCost?.eur ?? 0), 0);
   const span = flow.from === flow.to ? t.date(flow.from!) : `${t.date(flow.from!)}–${t.date(flow.to!)}`;
   return (
@@ -197,10 +199,17 @@ export function StepPanel(p: PanelProps) {
                   <button type="button" className="btn ghost sm" onClick={() => dispatch({ type: "customerReply", visitId: v.id, accepted: false })}>{t.customerDeclined}</button>
                 </div>
               )}
+              <SurveyStatus survey={surveyOf(v.id)} visit={v} fix={world.visits.find((x) => x.fixFor === v.id)} />
             </li>
           );
         })}
       </ul>
+      {surveyDue > 0 && (
+        <div className="survey-cta">
+          <button type="button" className="btn secondary" onClick={() => dispatch({ type: "requestFeedback", at: Date.now() })}>{t.s5Survey(surveyDue)}</button>
+          <p className="hint">{t.s5SurveyHint}</p>
+        </div>
+      )}
       {state.log.length > 0 && (
         <details className="disclosure">
           <summary>{t.logTab} ({state.log.length})</summary>
@@ -296,6 +305,21 @@ function StepOne({ state, dispatch }: PanelProps) {
         </button>
       )}
       </>}
+    </div>
+  );
+}
+
+/** Where a visit's quality survey is: sent, answered, and the fix visit it booked. */
+function SurveyStatus({ survey, visit, fix }: { survey?: Message; visit: Visit; fix?: Visit }) {
+  const t = useT();
+  if (!survey) return null;
+  return (
+    <div className="survey-row">
+      {visit.feedback
+        ? <span className={`chip ${visit.feedback.rating >= 4 && !fix ? "reply-accepted" : "reply-declined"}`}>{t.fbRated(visit.feedback.rating)}</span>
+        : <span className="chip">{t.fbSent}</span>}
+      {fix && <span className="chip reply-declined">{t.fbFix(`${t.date(fix.date)} ${t.time(fix.start)}`)}</span>}
+      {survey.link && <a className="link" href={`/v/${survey.link}`} target="_blank" rel="noopener">{t.customerView}</a>}
     </div>
   );
 }

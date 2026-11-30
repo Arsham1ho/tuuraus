@@ -4,7 +4,8 @@ import { answerLink, BadRequest, Conflict, getLink } from "../server/service.js"
 
 /**
  * POST /api/link { token } – the customer's view of one visit.
- * POST /api/link { token, accepted } – the customer's answer.
+ * POST /api/link { token, answer } – the customer's answer: "accept", "decline", "homeSick"
+ * or { rating, missed, comment } for the quality survey. ({ accepted: boolean } still works.)
  * The token is the only key: no session, and the answer reveals nothing about other customers.
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -13,8 +14,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const db = getDatabase();
   if (!db) return res.status(503).json({ error: "no-database" });
   const { token, accepted } = req.body ?? {};
+  const answer = req.body?.answer ?? (typeof accepted === "boolean" ? (accepted ? "accept" : "decline") : undefined);
   try {
-    const view = accepted === undefined ? await getLink(db, token) : await answerLink(db, token, accepted);
+    const view = answer === undefined ? await getLink(db, token) : await answerLink(db, token, answer);
     return view ? res.status(200).json(view) : res.status(404).json({ error: "not-found" });
   } catch (e) {
     if (e instanceof Conflict) return res.status(409).json({ error: "already-answered", state: e.message });

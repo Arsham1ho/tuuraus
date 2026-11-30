@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { deliverEvents } from "../src/integrations/erp.js";
 import { FakeGateway, sendWithRetry, type Connection } from "../src/integrations/sms.js";
-import { linkView, findLinked, withLinks, type LinkView } from "../src/state/links.js";
+import { linkAction, linkView, parseAnswer, withLinks, type LinkView } from "../src/state/links.js";
 import { reducer, type Action, type State } from "../src/state/reducer.js";
 import { migrate, type Database, type Db } from "./db.js";
 import { deleteSession, loadState, saveState } from "./repo.js";
@@ -9,7 +9,7 @@ import { deleteSession, loadState, saveState } from "./repo.js";
 /** Actions a browser may send. Message status changes are server-only (see sendMessage). */
 const CLIENT_ACTIONS = new Set<Action["type"]>([
   "markSick", "undoSick", "assign", "reschedule", "autoAssign", "customerReply",
-  "setWeights", "setDate", "flowGo", "flowNew", "undo", "clearError", "outboxRetry",
+  "setWeights", "setDate", "flowGo", "flowNew", "undo", "clearError", "outboxRetry", "requestFeedback",
 ]);
 
 export class BadRequest extends Error {}
@@ -37,6 +37,8 @@ export function parseAction(input: unknown): Action {
     case "customerReply": str("visitId", ID); if (typeof a.accepted !== "boolean") throw new BadRequest("bad accepted"); break;
     case "flowGo": if (![1, 2, 3, 4, 5].includes(a.step as number)) throw new BadRequest("bad step"); break;
     case "setWeights": if (!a.weights || typeof a.weights !== "object") throw new BadRequest("bad weights"); break;
+    // The server's clock decides when the 24-hour feedback window starts.
+    case "requestFeedback": return { type: "requestFeedback", at: Date.now() };
   }
   return a as unknown as Action;
 }
@@ -198,19 +200,24 @@ export async function getLink(database: Database, token: unknown): Promise<LinkV
 
 export class Conflict extends Error {}
 
-/** The customer accepts or declines. Only a link that is still waiting can be answered. */
-export async function answerLink(database: Database, token: unknown, accepted: unknown): Promise<LinkView | null> {
-  if (typeof accepted !== "boolean") throw new BadRequest("bad accepted");
+/**
+ * The customer answers: accept or decline a new time, report illness at home, or rate the visit.
+ * Each answer is allowed only while the page offers it (once, and a survey within 24 hours).
+ */
+export async function answerLink(database: Database, token: unknown, input: unknown): Promise<LinkView | null> {
+  const answer = parseAnswer(input);
+  if (!answer) throw new BadRequest("bad answer");
   const found = await sessionOfLink(database, token);
   if (!found) return null;
   return database.withTx(async (db) => {
     const prev = await loadState(db, found.sid);
-    const view = linkView(prev, found.token);
-    if (!view) return null;
-    if (view.state !== "waiting") throw new Conflict(view.state);
-    const msg = findLinked(prev, found.token)!;
-    const next = reducer(prev, { type: "customerReply", visitId: msg.visitId, accepted });
-    await saveState(db, found.sid, prev, next);
+    const action = linkAction(prev, found.token, answer);
+    if (action === "missing") return null;
+    if (action === "conflict") throw new Conflict(linkView(prev, found.token)?.state ?? "closed");
+    const after = reducer(prev, action);
+    if (after === prev) throw new Conflict("no-change");
+    // A move for illness sends a new message, which gets its own link.
+    const next = await commit(db, found.sid, prev, after);
     return linkView(next, found.token);
   });
 }

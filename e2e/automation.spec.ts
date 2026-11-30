@@ -57,3 +57,43 @@ test("an unknown link shows a clear message", async ({ page }) => {
   await page.goto("/v/local-nothing-here");
   await expect(page.getByText("Linkki ei ole voimassa.")).toBeVisible();
 });
+
+test("the customer moves a visit for illness at home, then rates a visit and a shortcoming books a fix visit", async ({ page, context }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Vastaanota viesti" }).click();
+  await page.getByRole("button", { name: "Ratkaise loput (1)" }).click();
+  await page.getByRole("button", { name: "Ehdota tätä aikaa" }).first().click();
+  await page.getByRole("button", { name: /^Vaihe 4/ }).click();
+
+  // Koivisto's message needs no answer, but the link lets the customer move the visit.
+  const koivisto = page.locator(".msg").filter({ hasText: "Koivisto" });
+  const customer = await context.newPage();
+  await customer.goto((await koivisto.locator(".msg-link a").getAttribute("href"))!);
+  await expect(customer.getByText("Sinun ei tarvitse tehdä mitään.")).toBeVisible();
+  await customer.getByRole("button", { name: "Kotona on sairautta, siirrä käynti" }).click();
+  await customer.getByRole("button", { name: "Siirrä käynti" }).click();
+  await expect(customer.getByText("Kiitos ilmoituksesta. Siirsimme käynnin uuteen aikaan:")).toBeVisible();
+  await customer.getByRole("button", { name: "Sopii" }).click();
+  await expect(customer.getByText("Kiitos! Aika on vahvistettu.")).toBeVisible();
+  await expect(page.locator(".msg-link .chip").filter({ hasText: "Kotona sairautta" })).toBeVisible();
+
+  // Rantanen confirms; then the survey goes to every settled visit.
+  await page.getByRole("button", { name: /^Vaihe 5/ }).click();
+  await page.locator(".summary li").filter({ hasText: "Rantanen" }).getByRole("button", { name: "Asiakas vahvisti" }).click();
+  await page.getByRole("button", { name: /Lähetä laatukysely/ }).click();
+  const row = page.locator(".summary li").filter({ hasText: "Rantanen" });
+  await expect(row.getByText("Kysely lähetetty")).toBeVisible();
+
+  const survey = await context.newPage();
+  await survey.goto((await row.locator(".survey-row a").getAttribute("href"))!);
+  await expect(survey.getByRole("heading", { name: "Miten siivous onnistui?" })).toBeVisible();
+  await expect(survey.getByRole("button", { name: "Lähetä palaute" })).toBeDisabled();
+  await survey.getByRole("radio", { name: "3 / 5" }).click();
+  await survey.getByRole("button", { name: "Kylpyhuone" }).click();
+  await survey.getByRole("button", { name: "Lähetä palaute" }).click();
+  await expect(survey.getByText("Kiitos palautteesta!")).toBeVisible();
+  await expect(survey.getByText(/Varasimme korjauskäynnin/)).toBeVisible();
+
+  await expect(row.getByText("Arvio 3/5")).toBeVisible();
+  await expect(row.getByText(/Korjauskäynti/)).toBeVisible();
+});
