@@ -4,7 +4,6 @@ import { isAbsent } from "../domain/substitutes.js";
 import type { Visit, World } from "../domain/types.js";
 import { useT, type T } from "../i18n.js";
 import { Avatar } from "./Avatar.js";
-import { Icon, type IconName } from "./Icon.js";
 
 export type Selection = { kind: "visit"; id: string } | { kind: "cleaner"; id: string } | null;
 
@@ -26,9 +25,6 @@ interface Props {
   onSelect: (s: Selection) => void;
   preview?: Preview | null;
 }
-
-/** Services are told apart by shape, not colour. */
-const SVC_ICON: Record<Visit["service"], IconName> = { kotisiivous: "home", ikkunanpesu: "window", muuttosiivous: "box" };
 
 function statusLabel(v: Visit, t: T): string | null {
   if (v.status === "avoin") return t.noCleaner;
@@ -109,7 +105,7 @@ export function Timeline({ world, date, selection, onSelect, preview }: Props) {
         onClick={() => onSelect({ kind: "visit", id: v.id })}
         aria-pressed={selected}
       >
-        <span className="b-name"><Icon name={SVC_ICON[v.service]} size={13} />{c.name}</span>{" "}
+        <span className="b-name">{c.name}</span>{" "}
         <span className="b-meta">{t.time(v.start)}–{t.time(v.start + v.durationMin)}</span>{" "}
         <span className="b-sub">{st ?? c.district}</span>
         <span className="sr-only">, {st ? c.district + ", " : ""}{t.service(v.service)}</span>

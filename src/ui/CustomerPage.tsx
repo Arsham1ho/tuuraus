@@ -59,7 +59,7 @@ function Customer({ token }: { token: string }) {
 
   return (
     <div className="cp">
-      <main className="cp-card">
+      <main className="cp-card glass">
         <header className="cp-brand"><Logo size={26} /><span>Tuuraus</span></header>
         {view === undefined ? <p className="muted">{t.cpLoading}</p> : view === "missing" ? (
           <Done tone="closed" text={t.cpNotFound} />
