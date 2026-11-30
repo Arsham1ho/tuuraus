@@ -15,6 +15,8 @@ export interface Cleaner {
   skills: ServiceType[];
   allergies: Pet[];
   maxWeeklyHours: number;
+  /** Made-up mobile number; incoming text messages are matched to the cleaner by it. */
+  phone: string;
   /** Optional photo URL; without it the UI shows a placeholder. */
   photo?: string;
 }

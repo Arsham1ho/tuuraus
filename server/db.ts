@@ -107,6 +107,40 @@ export const SCHEMA = [
     message_key text primary key,
     delivered_at timestamptz not null default now()
   )`,
+  // Added later: customer links, the ERP outbox and incoming texts. Safe to run on an existing database.
+  `alter table messages add column if not exists link text`,
+  `alter table messages add column if not exists reply text`,
+  `create table if not exists links (
+    token text primary key,
+    session_id text not null,
+    created_at timestamptz not null default now()
+  )`,
+  `create table if not exists outbox (
+    session_id text not null,
+    id integer not null,
+    at text not null,
+    type text not null,
+    ref text not null,
+    data jsonb not null,
+    status text not null,
+    attempts integer not null default 0,
+    error text,
+    primary key (session_id, id)
+  )`,
+  `create table if not exists inbox (
+    session_id text not null,
+    id integer not null,
+    at text not null,
+    from_number text not null,
+    body text not null,
+    cleaner_id text,
+    result jsonb not null,
+    primary key (session_id, id)
+  )`,
+  `create table if not exists erp_deliveries (
+    event_key text primary key,
+    delivered_at timestamptz not null default now()
+  )`,
 ];
 
 const migrated = new WeakSet<Db>();

@@ -130,6 +130,7 @@ test("five-step flow from absence to summary, with preview and undo", async ({ p
   await page.goto("/");
   // 1 absence
   await page.getByRole("radio", { name: /Mikko Korhonen/ }).click();
+  await page.getByRole("tab", { name: "Käsin" }).click();
   await page.getByRole("button", { name: /Merkitse sairaaksi: Mikko Korhonen/ }).click();
   // 2 visits
   await expect(page.getByRole("heading", { name: "3 käyntiä tarvitsee ratkaisun" })).toBeVisible();
@@ -161,6 +162,7 @@ test("five-step flow from absence to summary, with preview and undo", async ({ p
 test("holiday for a week shows in the week view, and a day cell opens that day", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("radio", { name: /Kaisa Mattila/ }).click();
+  await page.getByRole("tab", { name: "Käsin" }).click();
   await page.getByRole("tab", { name: "Loma" }).click();
   await page.getByRole("tab", { name: "Työviikko" }).click();
   await page.getByRole("button", { name: /Merkitse lomalle: Kaisa Mattila/ }).click();

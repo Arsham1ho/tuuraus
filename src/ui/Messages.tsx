@@ -33,7 +33,7 @@ export function Messages({ messages, conn, setConn, send, emptyText }: Props) {
 
       <ul className="msgs">
         {messages.map((m) => {
-          const text = t.message(m.data);
+          const text = t.message(m.data, m.link ? `${location.origin}/v/${m.link}` : undefined);
           const busy = m.status === "sending";
           return (
             <li key={m.id} className={`msg st-${m.status}`} aria-busy={busy}>
@@ -45,6 +45,12 @@ export function Messages({ messages, conn, setConn, send, emptyText }: Props) {
                 </span>
               </div>
               <p className="bubble">{text}</p>
+              {m.link && (
+                <div className="msg-link">
+                  <a className="link" href={`/v/${m.link}`} target="_blank" rel="noopener">{t.customerView}</a>
+                  {m.reply && <span className={`chip reply-${m.reply}`}>{m.reply === "accepted" ? t.cpAccept : t.cpDecline}</span>}
+                </div>
+              )}
               {m.status === "failed" && (
                 <div className="actions">
                   <button type="button" className="btn danger-outline sm" onClick={() => send(m)}>{t.tryAgain}</button>

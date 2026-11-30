@@ -20,7 +20,12 @@ export type LogEvent =
   | { k: "smsSent"; customer: string; attempts: number }
   | { k: "smsDuplicate"; customer: string }
   | { k: "smsGaveUp"; customer: string; attempts: number }
-  | { k: "undone" };
+  | { k: "undone" }
+  | { k: "inSick"; cleaner: string; opened: number; assigned: number; left: number }
+  | { k: "inUnclear"; cleaner: string }
+  | { k: "inUnknown"; from: string }
+  | { k: "inAlready"; cleaner: string }
+  | { k: "erpFailed"; n: number };
 
 export type ErrorEvent =
   | { k: "cannot"; cleaner: string; reason: RejectReason }
@@ -280,6 +285,59 @@ const fi = {
   previewHint: "Katkoviiva päivänäkymässä näyttää, mihin käynti siirtyisi.",
   themeLight: "Vaalea teema",
   themeDark: "Tumma teema",
+  s1ModeSms: "Tekstiviesti",
+  s1ModeManual: "Käsin",
+  smsFrom: "Lähettäjä",
+  smsUnknown: "Tuntematon numero",
+  smsText: "Viesti",
+  smsPresets: [
+    ["Sairas tänään", "Huomenta, kuumetta yöllä. En pääse tänään töihin."],
+    ["Kaksi päivää", "Olen kipeänä, flunssa. Tänään ja huomenna pois."],
+    ["Epäselvä", "Myöhästyn vähän, bussi jäi."],
+  ] as [string, string][],
+  smsSend: "Vastaanota viesti",
+  smsHint: "Autopilotti merkitsee poissaolon ja hakee tuuraajat. Sinä hyväksyt.",
+  autoBadge: "Autopilotti",
+  s2AutoTitle: (done: number, all: number) => `Autopilotti hoiti ${done}/${all} käyntiä`,
+  s2Approve: "Hyväksy ja siirry viesteihin",
+  s2SolveRest: (n: number) => `Ratkaise loput (${n})`,
+  viewInt: "Integraatiot",
+  intSms: "Tekstiviestit",
+  intApp: "Tuuraus",
+  intErp: "ERP",
+  intCustomer: "Asiakkaat",
+  erpConn: "ERP-yhteys",
+  connShort: { ok: "Toimii", flaky: "Epävakaa", down: "Poikki" },
+  intDelivered: "toimitettu",
+  intPending: "jonossa",
+  intFailed: "epäonnistui",
+  intSent: "lähetetty",
+  intReceived: "saapunut",
+  intAnswered: "vastannut",
+  intEvents: "Tapahtumat ERP:hen",
+  intInbox: "Saapuneet tekstiviestit",
+  intNone: "Ei vielä tapahtumia. Merkitse joku poissaolevaksi, niin muutokset näkyvät tässä.",
+  intInboxNone: "Ei viestejä.",
+  intApi: "API-kuvaus (OpenAPI)",
+  intRetryAll: (n: number) => `Yritä uudelleen (${n})`,
+  attemptsN: (n: number) => (n === 1 ? "1 yritys" : `${n} yritystä`),
+  inResult: { sick: (a: number, o: number) => `Sairas · ${a}/${o} tuurattu`, unclear: "Ei tunnistettu · käsin", unknownSender: "Tuntematon numero", already: "Jo poissa" },
+  customerView: "Asiakkaan näkymä",
+  cpHello: (n: string) => `Hei ${n}!`,
+  cpLeadSub: "Vakiosiivoojasi ei pääse käynnille. Ehdotamme:",
+  cpLeadResched: "Emme löytäneet tuuraajaa, joten ehdotamme uutta aikaa:",
+  cpWas: (d: string, t: string) => `Sovittu aika oli ${d} klo ${t}`,
+  cpKnows: (n: number) => `On siivonnut kotisi ${n} ${n === 1 ? "kerran" : "kertaa"}`,
+  cpNewCleaner: "Uusi siivooja kotiisi",
+  cpAccept: "Sopii",
+  cpDecline: "Ei sovi",
+  cpAccepted: "Kiitos! Aika on vahvistettu.",
+  cpDeclined: "Kiitos tiedosta. Otamme yhteyttä uuden ajan sopimiseksi.",
+  cpClosed: "Tähän ehdotukseen ei voi enää vastata.",
+  cpNotFound: "Linkki ei ole voimassa.",
+  cpError: "Vastausta ei voitu tallentaa. Yritä uudelleen.",
+  cpLoading: "Ladataan…",
+  cpFooter: "Kuvitteellinen demo · ei oikea asiakasviesti",
 };
 
 type Dict = typeof fi;
@@ -501,6 +559,59 @@ const en: Dict = {
   previewHint: "The dashed outline in the day view shows where the visit would go.",
   themeLight: "Light theme",
   themeDark: "Dark theme",
+  s1ModeSms: "Text message",
+  s1ModeManual: "Manual",
+  smsFrom: "From",
+  smsUnknown: "Unknown number",
+  smsText: "Message",
+  smsPresets: [
+    ["Sick today", "Morning, fever overnight. I can't come to work today."],
+    ["Two days", "I'm ill with the flu. Off today and tomorrow."],
+    ["Unclear", "Running a bit late, missed the bus."],
+  ],
+  smsSend: "Receive message",
+  smsHint: "The autopilot marks the absence and finds substitutes. You approve.",
+  autoBadge: "Autopilot",
+  s2AutoTitle: (done: number, all: number) => `Autopilot covered ${done} of ${all} visits`,
+  s2Approve: "Approve and go to messages",
+  s2SolveRest: (n: number) => `Solve the rest (${n})`,
+  viewInt: "Integrations",
+  intSms: "Text messages",
+  intApp: "Tuuraus",
+  intErp: "ERP",
+  intCustomer: "Customers",
+  erpConn: "ERP connection",
+  connShort: { ok: "Working", flaky: "Flaky", down: "Down" },
+  intDelivered: "delivered",
+  intPending: "queued",
+  intFailed: "failed",
+  intSent: "sent",
+  intReceived: "received",
+  intAnswered: "answered",
+  intEvents: "Events to the ERP",
+  intInbox: "Received texts",
+  intNone: "No events yet. Mark someone absent and the changes show up here.",
+  intInboxNone: "No messages.",
+  intApi: "API description (OpenAPI)",
+  intRetryAll: (n: number) => `Try again (${n})`,
+  attemptsN: (n: number) => (n === 1 ? "1 attempt" : `${n} attempts`),
+  inResult: { sick: (a: number, o: number) => `Sick · ${a}/${o} covered`, unclear: "Not recognised · manual", unknownSender: "Unknown number", already: "Already absent" },
+  customerView: "Customer view",
+  cpHello: (n: string) => `Hi ${n}!`,
+  cpLeadSub: "Your regular cleaner can't make it. We suggest:",
+  cpLeadResched: "We couldn't find a substitute, so we suggest a new time:",
+  cpWas: (d: string, t: string) => `The agreed time was ${d} at ${t}`,
+  cpKnows: (n: number) => `Has cleaned your home ${n} ${n === 1 ? "time" : "times"}`,
+  cpNewCleaner: "New cleaner for your home",
+  cpAccept: "That works",
+  cpDecline: "Doesn't work",
+  cpAccepted: "Thank you! The time is confirmed.",
+  cpDeclined: "Thanks for letting us know. We'll contact you to agree on a new time.",
+  cpClosed: "This suggestion can no longer be answered.",
+  cpNotFound: "This link is not valid.",
+  cpError: "Your answer could not be saved. Please try again.",
+  cpLoading: "Loading…",
+  cpFooter: "Fictional demo · not a real customer message",
 };
 
 /* ---------- text builders ---------- */
@@ -573,6 +684,20 @@ export function makeT(lang: Lang) {
         return lang === "fi" ? "Viimeisin muutos kumottiin." : "The last change was undone.";
       case "declined":
         return lang === "fi" ? `${e.customer} ei hyväksynyt muutosta. Käynti palasi avoimeksi.` : `${e.customer} declined the change. The visit is open again.`;
+      case "inSick": {
+        const rest = e.left ? (lang === "fi" ? `, ${e.left} tarvitsee uuden ajan` : `, ${e.left} ${e.left === 1 ? "needs" : "need"} a new time`) : "";
+        return lang === "fi"
+          ? `Tekstiviesti: ${e.cleaner} on sairas. Autopilotti löysi tuuraajan ${e.assigned}/${e.opened} käynnille${rest}.`
+          : `Text message: ${e.cleaner} is sick. The autopilot found substitutes for ${e.assigned} of ${e.opened} visits${rest}.`;
+      }
+      case "inUnclear":
+        return lang === "fi" ? `Tekstiviesti henkilöltä ${e.cleaner} ei ollut sairausilmoitus, joten mitään ei muutettu.` : `The text from ${e.cleaner} was not a sick report, so nothing was changed.`;
+      case "inUnknown":
+        return lang === "fi" ? `Tekstiviesti tuntemattomasta numerosta ${e.from} ohitettiin.` : `A text from an unknown number ${e.from} was ignored.`;
+      case "inAlready":
+        return lang === "fi" ? `${e.cleaner} on jo merkitty poissaolevaksi tänään.` : `${e.cleaner} is already marked absent today.`;
+      case "erpFailed":
+        return lang === "fi" ? (e.n === 1 ? "Yhtä tapahtumaa ei saatu ERP:hen. Se odottaa uutta yritystä." : `${e.n} tapahtumaa ei saatu ERP:hen. Ne odottavat uutta yritystä.`) : `${e.n} ${e.n === 1 ? "event" : "events"} could not reach the ERP. ${e.n === 1 ? "It waits" : "They wait"} for a retry.`;
     }
   };
 
@@ -583,26 +708,26 @@ export function makeT(lang: Lang) {
       ? (lang === "fi" ? `${e.cleaner} ei voi ottaa käyntiä: ${reject(e.reason)}.` : `${e.cleaner} can't take the visit: ${reject(e.reason)}.`)
       : (lang === "fi" ? `Aika ei ole enää vapaana: ${reject(e.reason)}.` : `That time is no longer free: ${reject(e.reason)}.`);
 
-  const message = (m: MessageData): string => {
+  const message = (m: MessageData, url?: string): string => {
     const c = first(m.cleaner);
     if (m.kind === "sub") {
       if (lang === "fi") {
         const who = m.knows > 0 ? `${c}, joka on siivonnut kotisi aiemmin,` : c;
         const when = m.start === m.originalStart ? `sovittuun aikaan klo ${time(m.start)}` : `klo ${time(m.start)} (sovittu aika oli klo ${time(m.originalStart)})`;
-        const conf = m.needsConfirm ? " Aika muuttuu yli puoli tuntia, joten vahvistathan vastaamalla tähän viestiin, sopiiko uusi aika ja oven avaus." : "";
+        const conf = m.needsConfirm ? (url ? ` Aika muuttuu yli puoli tuntia, joten vahvistathan, sopiiko uusi aika ja oven avaus: ${url}` : " Aika muuttuu yli puoli tuntia, joten vahvistathan vastaamalla tähän viestiin, sopiiko uusi aika ja oven avaus.") : "";
         return `Hei ${m.customer}! Vakiosiivoojasi ei valitettavasti pääse ${date(m.date)} sovitulle käynnille. Kotisi siivoaa ${who} ${when}.${conf} Ystävällisin terveisin, asiakaspalvelu`;
       }
       const who = m.knows > 0 ? `${c}, who has cleaned your home before,` : c;
       const when = m.start === m.originalStart ? `at the agreed time, ${time(m.start)}` : `at ${time(m.start)} (the agreed time was ${time(m.originalStart)})`;
-      const conf = m.needsConfirm ? " The time changes by more than half an hour, so please reply to confirm that the new time and door access work for you." : "";
+      const conf = m.needsConfirm ? (url ? ` The time changes by more than half an hour, so please confirm that the new time and door access work for you: ${url}` : " The time changes by more than half an hour, so please reply to confirm that the new time and door access work for you.") : "";
       return `Hi ${m.customer}! Unfortunately your regular cleaner can't make it to the visit on ${date(m.date)}. Your home will be cleaned by ${who} ${when}.${conf} Kind regards, Customer service`;
     }
     if (lang === "fi") {
       const who = m.isRegular ? `vakiosiivoojasi ${c}` : c;
-      return `Hei ${m.customer}! Vakiosiivoojasi ei valitettavasti pääse ${date(m.originalDate)} sovitulle käynnille, emmekä löytäneet hänelle tuuraajaa. Ehdotamme uutta aikaa ${date(m.date)} klo ${time(m.start)}, siivoajana ${who}. Vastaathan tähän viestiin, sopiiko aika. Ystävällisin terveisin, asiakaspalvelu`;
+      return `Hei ${m.customer}! Vakiosiivoojasi ei valitettavasti pääse ${date(m.originalDate)} sovitulle käynnille, emmekä löytäneet hänelle tuuraajaa. Ehdotamme uutta aikaa ${date(m.date)} klo ${time(m.start)}, siivoajana ${who}. ${url ? `Vahvista tai pyydä muuta aikaa: ${url}` : "Vastaathan tähän viestiin, sopiiko aika."} Ystävällisin terveisin, asiakaspalvelu`;
     }
     const who = m.isRegular ? `your regular cleaner ${c}` : c;
-    return `Hi ${m.customer}! Unfortunately your regular cleaner can't make it to the visit on ${date(m.originalDate)}, and we could not find a substitute. We suggest a new time: ${date(m.date)} at ${time(m.start)}, cleaned by ${who}. Please reply to let us know if it works for you. Kind regards, Customer service`;
+    return `Hi ${m.customer}! Unfortunately your regular cleaner can't make it to the visit on ${date(m.originalDate)}, and we could not find a substitute. We suggest a new time: ${date(m.date)} at ${time(m.start)}, cleaned by ${who}. ${url ? `Confirm or ask for another time: ${url}` : "Please reply to let us know if it works for you."} Kind regards, Customer service`;
   };
 
   return {

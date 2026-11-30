@@ -33,7 +33,7 @@ export const DISTRICTS: Record<string, Point> = {
 };
 
 const cl = (id: string, name: string, homeDistrict: string, skills: ServiceType[], allergies: Cleaner["allergies"], maxWeeklyHours: number): Cleaner =>
-  ({ id, name, homeDistrict, home: DISTRICTS[homeDistrict], skills, allergies, maxWeeklyHours });
+  ({ id, name, homeDistrict, home: DISTRICTS[homeDistrict], skills, allergies, maxWeeklyHours, phone: `+358 40 000 00${id.slice(1).padStart(2, "0")}` });
 
 export const CLEANERS: Cleaner[] = [
   cl("c1", "Mikko Korhonen", "Kamppi", ["kotisiivous", "ikkunanpesu"], [], 37.5),

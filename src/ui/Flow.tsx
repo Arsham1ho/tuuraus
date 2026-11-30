@@ -76,9 +76,8 @@ export function StepPanel(p: PanelProps) {
     return (
       <div className="panel flow-step">
         <header className="p-head">
-          <span className="status">{t.flowStepAria(2, t.flowSteps[1])}</span>
-          <h2>{open.length ? t.s2Title(open.length) : t.s2AllDone}</h2>
-
+          <span className={`status${flow.auto ? " t-accent" : ""}`}>{flow.auto ? t.autoBadge : t.flowStepAria(2, t.flowSteps[1])}</span>
+          <h2>{flow.auto ? t.s2AutoTitle(aff.length - open.length, aff.length) : open.length ? t.s2Title(open.length) : t.s2AllDone}</h2>
         </header>
         <ul className="aff">
           {aff.map((v) => {
@@ -94,7 +93,11 @@ export function StepPanel(p: PanelProps) {
             );
           })}
         </ul>
-        {open.length > 0 ? (
+        {flow.auto ? (
+          open.length > 0
+            ? <button type="button" className="btn primary" onClick={() => go(3)}>{t.s2SolveRest(open.length)}</button>
+            : nav({ step: 4, label: t.s2Approve })
+        ) : open.length > 0 ? (
           <div className="stack">
             {open.length > 1 && (
               <button type="button" className="btn primary" title={t.autoFillHint}
@@ -215,6 +218,8 @@ export function StepPanel(p: PanelProps) {
 function StepOne({ state, dispatch }: PanelProps) {
   const t = useT();
   const { world, date, flow } = state;
+  const [mode, setMode] = useState<"sms" | "manual">("sms");
+  const [smsText, setSmsText] = useState(t.smsPresets[0][1]);
   const [pick, setPick] = useState(flow.cleanerId ?? "c1");
   const [days, setDays] = useState<"1" | "2" | "5">("1");
   const [reason, setReason] = useState<"sairas" | "loma">("sairas");
@@ -228,8 +233,19 @@ function StepOne({ state, dispatch }: PanelProps) {
       <header className="p-head">
         <span className="status">{t.flowStepAria(1, t.flowSteps[0])}</span>
         <h2>{t.s1Title}</h2>
-
       </header>
+      <Segmented ariaLabel={t.s1Title} value={mode} onChange={setMode}
+        options={[{ value: "sms", label: t.s1ModeSms }, { value: "manual", label: t.s1ModeManual }]} />
+      {mode === "sms" ? (
+        <div className="senders" role="radiogroup" aria-label={t.smsFrom}>
+          {world.cleaners.map((c) => (
+            <button key={c.id} type="button" role="radio" aria-checked={pick === c.id} aria-label={c.name} className="sender" onClick={() => setPick(c.id)}>
+              <Avatar name={c.name} size={36} muted={isAbsent(world, c.id, date)} photo={c.photo} />
+              <span>{c.name.split(" ")[0]}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
       <div className="pick" role="radiogroup" aria-label={t.s1Title}>
         {world.cleaners.map((c) => {
           const absent = isAbsent(world, c.id, date);
@@ -246,6 +262,25 @@ function StepOne({ state, dispatch }: PanelProps) {
           );
         })}
       </div>
+      )}
+      {mode === "sms" ? (
+        <div className="sms">
+          <div className="sms-phone">
+            <span className="sms-from">{t.smsFrom}: <b>{picked?.name}</b> <span className="muted">{picked?.phone}</span></span>
+            <textarea className="sms-text" aria-label={t.smsText} value={smsText} rows={2} maxLength={320} onChange={(e) => setSmsText(e.target.value)} />
+            <div className="sms-chips">
+              {t.smsPresets.map(([label, text]) => (
+                <button key={label} type="button" className={`chip-btn${smsText === text ? " on" : ""}`} onClick={() => setSmsText(text)}>{label}</button>
+              ))}
+            </div>
+          </div>
+          <p className="muted sms-hint">{t.smsHint}</p>
+          <button type="button" className="btn primary" disabled={!picked || !smsText.trim()}
+            onClick={() => picked && dispatch({ type: "inboundSms", from: picked.phone, text: smsText })}>
+            {t.smsSend}
+          </button>
+        </div>
+      ) : <>
       <div className="s1-opts">
         <Segmented ariaLabel={t.reportAbsence} value={reason} onChange={setReason}
           options={[{ value: "sairas", label: t.reasonSick }, { value: "loma", label: t.reasonHoliday }]} />
@@ -260,6 +295,7 @@ function StepOne({ state, dispatch }: PanelProps) {
           {reason === "loma" ? t.s1SubmitHoliday : t.s1Submit}: {picked?.name}
         </button>
       )}
+      </>}
     </div>
   );
 }

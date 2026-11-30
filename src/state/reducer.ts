@@ -3,9 +3,13 @@ import { buildWorld, DEMO_TODAY } from "../data/seed.js";
 import { autoAssign } from "../domain/auto.js";
 import { RULES, WEIGHTS } from "../domain/rules.js";
 import { evaluate } from "../domain/substitutes.js";
-import { inRange } from "../domain/time.js";
+import { inRange, nextWorkingDay } from "../domain/time.js";
 import type { Visit, Weights, World } from "../domain/types.js";
 import type { ErrorEvent, LogEvent, MessageData } from "../i18n.js";
+import { normalizePhone, parseSickText } from "../integrations/inbound.js";
+import { diffEvents, OUTBOX_LIMIT, type OutboxEvent } from "../integrations/outbox.js";
+
+export type { OutboxEvent };
 
 /** Messages and log entries keep data, not text, so they can be shown in any language. */
 export interface Message {
@@ -14,6 +18,24 @@ export interface Message {
   data: MessageData;
   status: "draft" | "sending" | "sent" | "failed";
   attempts: number;
+  /** Token of the customer's confirmation page, for messages that ask the customer to confirm. */
+  link?: string;
+  /** The customer's answer through that page. */
+  reply?: "accepted" | "declined";
+}
+
+/** A text message a cleaner sent to the office number, and what the autopilot did with it. */
+export interface InboundSms {
+  id: number;
+  at: string;
+  from: string;
+  text: string;
+  cleanerId: string | null;
+  result:
+    | { k: "sick"; days: number; opened: number; assigned: number; left: number }
+    | { k: "unclear" }
+    | { k: "unknownSender" }
+    | { k: "already" };
 }
 
 export interface LogEntry {
@@ -28,6 +50,8 @@ export interface Flow {
   cleanerId?: string;
   from?: string;
   to?: string;
+  /** Set when the autopilot handled the absence from a text message. */
+  auto?: { assigned: number; left: number };
 }
 
 export interface State {
@@ -39,6 +63,10 @@ export interface State {
   weights: Weights;
   /** The absence being handled in the five-step flow. */
   flow: Flow;
+  /** Events for the ERP, newest first (see integrations/outbox.ts). */
+  outbox: OutboxEvent[];
+  /** Text messages received from cleaners, newest first. */
+  inbox: InboundSms[];
   /** The state before the last planning change, kept in memory only, for one-step undo. */
   undo?: State;
 }
@@ -52,6 +80,9 @@ export type Action =
   | { type: "customerReply"; visitId: string; accepted: boolean }
   | { type: "setWeights"; weights: Weights }
   | { type: "msgUpdate"; id: string; status: Message["status"]; attempts: number; ev?: LogEvent }
+  | { type: "inboundSms"; from: string; text: string }
+  | { type: "outboxUpdate"; id: number; status: OutboxEvent["status"]; attempts: number; error?: string; ev?: LogEvent }
+  | { type: "outboxRetry" }
   | { type: "setDate"; date: string }
   | { type: "clearError" }
   | { type: "flowGo"; step: Step }
@@ -61,7 +92,7 @@ export type Action =
 
 
 export function initialState(): State {
-  return { world: buildWorld(), date: DEMO_TODAY, messages: [], log: [], error: null, weights: WEIGHTS, flow: { step: 1 } };
+  return { world: buildWorld(), date: DEMO_TODAY, messages: [], log: [], error: null, weights: WEIGHTS, flow: { step: 1 }, outbox: [], inbox: [] };
 }
 
 const now = () => new Date().toLocaleTimeString("fi-FI", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Helsinki" });
@@ -78,19 +109,29 @@ function replaceVisit(w: World, v: Visit): World {
 }
 
 /** Planning changes can be undone once; sending messages and navigation cannot. */
-const UNDOABLE = new Set<Action["type"]>(["markSick", "undoSick", "assign", "reschedule", "autoAssign", "customerReply"]);
+const UNDOABLE = new Set<Action["type"]>(["markSick", "undoSick", "assign", "reschedule", "autoAssign", "customerReply", "inboundSms"]);
+
+/** Adds an outbox event for every visit or absence that changed. */
+function withEvents(prev: State, next: State): State {
+  const ev = diffEvents(prev.world, next.world, (prev.outbox[0]?.id ?? 0) + 1, now());
+  if (!ev.length) return next;
+  return { ...next, outbox: [...ev.reverse(), ...next.outbox].slice(0, OUTBOX_LIMIT) };
+}
 
 export function reducer(s: State, a: Action): State {
   if (a.type === "undo") {
     if (!s.undo) return s;
     const prev = s.undo;
-    return { ...prev, undo: undefined, date: prev.date, log: addLog(prev, { k: "undone" }) };
+    // The ERP has already heard about the change, so undoing it sends new events; received texts stay received.
+    return withEvents(s, { ...prev, undo: undefined, date: prev.date, log: addLog(prev, { k: "undone" }), outbox: s.outbox, inbox: s.inbox });
   }
+  if (a.type === "reset") return initialState();
   const next = apply(s, a);
   if (next === s) return s;
-  if (UNDOABLE.has(a.type) && !next.error) return { ...next, undo: { ...s, undo: undefined } };
-  if (a.type === "msgUpdate" || a.type === "reset") return { ...next, undo: undefined };
-  return next;
+  const out = withEvents(s, next);
+  if (UNDOABLE.has(a.type) && !out.error) return { ...out, undo: { ...s, undo: undefined } };
+  if (a.type === "msgUpdate" || a.type === "outboxUpdate") return { ...out, undo: undefined };
+  return out;
 }
 
 function apply(s: State, a: Action): State {
@@ -196,14 +237,54 @@ function apply(s: State, a: Action): State {
 
     case "customerReply": {
       const v = w.visits.find((x) => x.id === a.visitId);
-      if (!v) return s;
+      // Only a visit waiting for the customer can be answered, and only once.
+      if (!v || !v.needsCustomerConfirm) return s;
       const cust = customerOf(w, v).name;
+      const latest = s.messages.find((m) => m.visitId === v.id);
+      const messages = latest ? s.messages.map((m) => (m === latest ? { ...m, reply: a.accepted ? "accepted" as const : "declined" as const } : m)) : s.messages;
       if (a.accepted) {
-        return { ...s, world: replaceVisit(w, { ...v, needsCustomerConfirm: false }), log: addLog(s, { k: "confirmed", customer: cust }) };
+        return { ...s, messages, world: replaceVisit(w, { ...v, needsCustomerConfirm: false }), log: addLog(s, { k: "confirmed", customer: cust }) };
       }
       // Declined: the visit goes back to its original time with nobody on it, ready for another choice.
       const back: Visit = { ...v, cleanerId: null, status: "avoin", date: v.originalDate, start: v.originalStart, needsCustomerConfirm: false, driveCost: undefined };
-      return { ...s, world: replaceVisit(w, back), date: v.originalDate, log: addLog(s, { k: "declined", customer: cust }) };
+      return { ...s, messages, world: replaceVisit(w, back), date: v.originalDate, log: addLog(s, { k: "declined", customer: cust }) };
+    }
+
+    case "inboundSms": {
+      // Autopilot: a clear sick report from a known number is handled end to end; anything else is left for a person.
+      const id = (s.inbox[0]?.id ?? 0) + 1;
+      const c = w.cleaners.find((x) => normalizePhone(x.phone) === normalizePhone(a.from));
+      const received = (result: InboundSms["result"]): InboundSms[] =>
+        [{ id, at: now(), from: a.from, text: a.text.slice(0, 320), cleanerId: c?.id ?? null, result }, ...s.inbox].slice(0, 50);
+      if (!c) return { ...s, inbox: received({ k: "unknownSender" }), log: addLog(s, { k: "inUnknown", from: a.from }) };
+      const report = parseSickText(a.text);
+      if (!report) return { ...s, inbox: received({ k: "unclear" }), log: addLog(s, { k: "inUnclear", cleaner: c.name }) };
+
+      const from = DEMO_TODAY;
+      let to = from;
+      for (let i = 1; i < report.days; i++) to = nextWorkingDay(to);
+      let st = apply(s, { type: "markSick", cleanerId: c.id, from, to });
+      if (st === s) return { ...s, inbox: received({ k: "already" }), log: addLog(s, { k: "inAlready", cleaner: c.name }) };
+      const openOf = (x: State) => x.world.visits.filter((v) => v.plannedCleanerId === c.id && v.status === "avoin" && inRange(v.originalDate, from, to));
+      const opened = openOf(st).length;
+      for (const d of [...new Set(openOf(st).map((v) => v.date))].sort()) st = apply(st, { type: "autoAssign", date: d });
+      const left = openOf(st).length;
+      const assigned = opened - left;
+      return {
+        ...st, error: null, date: from,
+        flow: { ...st.flow, step: 2, auto: { assigned, left } },
+        inbox: received({ k: "sick", days: report.days, opened, assigned, left }),
+        log: addLog(s, { k: "inSick", cleaner: c.name, opened, assigned, left }),
+      };
+    }
+
+    case "outboxUpdate": {
+      const outbox = s.outbox.map((e) => (e.id === a.id ? { ...e, status: a.status, attempts: a.attempts, error: a.error } : e));
+      return { ...s, outbox, log: a.ev ? addLog(s, a.ev) : s.log };
+    }
+    case "outboxRetry": {
+      if (!s.outbox.some((e) => e.status === "failed")) return s;
+      return { ...s, outbox: s.outbox.map((e) => (e.status === "failed" ? { ...e, status: "pending" as const, attempts: 0, error: undefined } : e)) };
     }
 
     case "flowGo":
@@ -224,8 +305,7 @@ function apply(s: State, a: Action): State {
     case "clearError":
       return { ...s, error: null };
     case "undo":
-      return s; // handled in reducer()
     case "reset":
-      return initialState();
+      return s; // handled in reducer()
   }
 }

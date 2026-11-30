@@ -1,0 +1,161 @@
+openapi: 3.1.0
+info:
+  title: Tuuraus API (demo)
+  version: 1.0.0
+  description: |
+    Substitute planning for a home-cleaning company. Fictional demo data only.
+    Every planner session is isolated by the X-Session-Id header. Changes are
+    commands, not CRUD: the server runs the same rules as the browser, in one
+    transaction per command. Every change to visits or absences becomes an
+    outbox event for the ERP, delivered with retries.
+servers:
+  - url: https://tuuraus.vercel.app
+components:
+  parameters:
+    Session:
+      name: X-Session-Id
+      in: header
+      required: true
+      description: Anonymous planner session, 8 to 64 characters [A-Za-z0-9-].
+      schema: { type: string, pattern: "^[a-zA-Z0-9-]{8,64}$" }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: A retried request with the same key is applied only once.
+      schema: { type: string, maxLength: 80 }
+  schemas:
+    Error:
+      type: object
+      properties: { error: { type: string } }
+    State:
+      type: object
+      description: The whole planning state of the session (visits, absences, messages, log, outbox, inbox, flow).
+    Connection:
+      type: string
+      enum: [ok, flaky, down]
+      description: Simulated quality of the external service. flaky fails twice per item, down always fails.
+    Action:
+      type: object
+      required: [type]
+      description: One planning command.
+      oneOf:
+        - { properties: { type: { const: markSick }, cleanerId: { type: string }, from: { type: string, format: date }, to: { type: string, format: date }, reason: { enum: [sairas, loma] } }, required: [type, cleanerId, from, to] }
+        - { properties: { type: { const: undoSick }, cleanerId: { type: string }, date: { type: string, format: date } }, required: [type, cleanerId, date] }
+        - { properties: { type: { const: assign }, visitId: { type: string }, cleanerId: { type: string } }, required: [type, visitId, cleanerId] }
+        - { properties: { type: { const: reschedule }, visitId: { type: string }, cleanerId: { type: string }, date: { type: string, format: date }, start: { type: integer, description: minutes from midnight } }, required: [type, visitId, cleanerId, date, start] }
+        - { properties: { type: { const: autoAssign }, date: { type: string, format: date } }, required: [type, date] }
+        - { properties: { type: { const: customerReply }, visitId: { type: string }, accepted: { type: boolean } }, required: [type, visitId, accepted] }
+        - { properties: { type: { const: outboxRetry } }, required: [type] }
+        - { properties: { type: { enum: [setWeights, setDate, flowGo, flowNew, undo, clearError] } } }
+    OutboxEvent:
+      type: object
+      properties:
+        id: { type: integer }
+        at: { type: string, description: clock time }
+        type: { enum: [absence.created, absence.removed, visit.opened, visit.assigned, visit.moved, visit.restored, visit.confirmed, visit.updated] }
+        ref: { type: string, description: visit or cleaner id }
+        data: { type: object }
+        status: { enum: [pending, delivered, failed] }
+        attempts: { type: integer }
+    LinkView:
+      type: object
+      description: What the customer sees. No ids and nothing about other customers.
+      properties:
+        customer: { type: string }
+        cleaner: { type: string, description: first name only }
+        knows: { type: integer, description: earlier visits in this home }
+        kind: { enum: [sub, resched] }
+        service: { type: string }
+        date: { type: string, format: date }
+        start: { type: integer }
+        originalDate: { type: string, format: date }
+        originalStart: { type: integer }
+        durationMin: { type: integer }
+        state: { enum: [waiting, accepted, declined, closed] }
+paths:
+  /api/state:
+    get:
+      summary: Load the session (created with sample data on first call)
+      parameters: [{ $ref: "#/components/parameters/Session" }]
+      responses:
+        "200": { description: State, content: { application/json: { schema: { $ref: "#/components/schemas/State" } } } }
+  /api/command:
+    post:
+      summary: Apply one planning command
+      parameters: [{ $ref: "#/components/parameters/Session" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { action: { $ref: "#/components/schemas/Action" } }, required: [action] } } }
+      responses:
+        "200": { description: New state, content: { application/json: { schema: { $ref: "#/components/schemas/State" } } } }
+        "400": { description: Unknown or invalid action, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/inbound-sms:
+    post:
+      summary: Webhook for a text message sent to the office number
+      description: |
+        The autopilot reads it. A clear sick report from a known cleaner marks the
+        absence, fills the open visits and drafts the customer messages; anything
+        else (unclear text, unknown number, already absent) is only logged for a person.
+      parameters: [{ $ref: "#/components/parameters/Session" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from, text]
+              properties:
+                from: { type: string, example: "+358 40 000 0001" }
+                text: { type: string, maxLength: 320, example: "Kuumetta, en pääse tänään töihin." }
+      responses:
+        "200": { description: New state, content: { application/json: { schema: { $ref: "#/components/schemas/State" } } } }
+        "400": { description: Bad number or empty text }
+  /api/send:
+    post:
+      summary: Send one customer message through the simulated SMS provider, with retries
+      parameters: [{ $ref: "#/components/parameters/Session" }]
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { messageId: { type: string }, connection: { $ref: "#/components/schemas/Connection" } } } } }
+      responses:
+        "200": { description: New state }
+  /api/deliver:
+    post:
+      summary: Deliver waiting outbox events to the simulated ERP
+      description: Oldest first, three attempts each with backoff. After the first failure the rest wait (order matters). Each event has a key, so the ERP never applies it twice.
+      parameters: [{ $ref: "#/components/parameters/Session" }]
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { connection: { $ref: "#/components/schemas/Connection" } } } } }
+      responses:
+        "200": { description: New state, outbox statuses updated }
+  /api/link:
+    post:
+      summary: Customer confirmation link (no session; the token is the key)
+      description: Without `accepted` returns the customer's view. With `accepted` records the answer once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+                accepted: { type: boolean }
+      responses:
+        "200": { description: The view, content: { application/json: { schema: { $ref: "#/components/schemas/LinkView" } } } }
+        "404": { description: Unknown token }
+        "409": { description: Already answered or no longer waiting }
+  /api/reset:
+    post:
+      summary: Fresh sample data for this session
+      parameters: [{ $ref: "#/components/parameters/Session" }]
+      responses: { "200": { description: New state } }
+  /api/health:
+    get:
+      summary: Is the API up and the database reachable
+      responses: { "200": { description: "{ ok, database }" } }
+  /api/cleanup:
+    get:
+      summary: Nightly cron. Deletes sessions older than 7 days. Requires Authorization Bearer CRON_SECRET.
+      responses: { "200": { description: "{ deleted }" }, "401": { description: Not the cron } }

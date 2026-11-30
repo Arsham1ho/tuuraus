@@ -2,7 +2,7 @@ import { newDb } from "pg-mem";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DEMO_TODAY } from "../src/data/seed.js";
 import { fromPool, type Database } from "./db.js";
-import { BadRequest, cleanupSessions, getState, parseAction, resetSession, runCommand, sendMessage } from "./service.js";
+import { answerLink, BadRequest, cleanupSessions, Conflict, deliverOutbox, getLink, getState, receiveSms, parseAction, resetSession, runCommand, sendMessage } from "./service.js";
 
 let db: Database;
 beforeEach(() => {
@@ -102,5 +102,44 @@ describe("absence reasons", () => {
     expect(left.rows.map((r) => r.id)).toEqual(["session-new"]);
     const rows = await db.query("select 1 from visits where session_id = 'session-old'");
     expect(rows.rows.length).toBe(0);
+  });
+});
+
+describe("integrations on the server", () => {
+  const fast = { baseDelayMs: 0, latencyMs: 0 };
+
+  it("an incoming sick text runs the autopilot, once per provider message id", async () => {
+    await receiveSms(db, "session-sms", "+358 40 000 0001", "Kuumetta, en pääse tänään", "provider-1");
+    const s = await receiveSms(db, "session-sms", "+358 40 000 0001", "Kuumetta, en pääse tänään", "provider-1");
+    expect(s.inbox).toHaveLength(1);
+    expect(s.inbox[0].result).toMatchObject({ k: "sick", assigned: 2, left: 1 });
+    expect((await getState(db, "session-sms")).flow.auto).toEqual({ assigned: 2, left: 1 });
+    await expect(receiveSms(db, "session-sms", "not a number", "sairas")).rejects.toThrow(BadRequest);
+    await expect(receiveSms(db, "session-sms", "+358 40 000 0001", "")).rejects.toThrow(BadRequest);
+  });
+
+  it("delivers the outbox to the ERP: fails when down, succeeds on retry, never twice", async () => {
+    await receiveSms(db, "session-erp", "+358 40 000 0001", "sairas");
+    let s = await deliverOutbox(db, "session-erp", "down", fast);
+    expect(s.outbox.every((e) => e.status === "failed")).toBe(true);
+    s = await runCommand(db, "session-erp", { type: "outboxRetry" });
+    expect(s.outbox.every((e) => e.status === "pending")).toBe(true);
+    s = await deliverOutbox(db, "session-erp", "flaky", fast);
+    expect(s.outbox.every((e) => e.status === "delivered")).toBe(true);
+    const rows = await db.query("select event_key from erp_deliveries where event_key like 'session-erp:%'");
+    expect(rows.rows).toHaveLength(4);
+  });
+
+  it("the customer answers through the link, without a session, once", async () => {
+    const s = await receiveSms(db, "session-link", "+358 40 000 0001", "sairas");
+    const token = s.messages.find((m) => m.link)!.link!;
+    expect(token).toMatch(/^[\w-]{20,}$/);
+    expect(await getLink(db, token)).toMatchObject({ customer: "Rantanen", state: "waiting" });
+    expect(await answerLink(db, token, false)).toMatchObject({ state: "declined" });
+    await expect(answerLink(db, token, true)).rejects.toThrow(Conflict);
+    const after = await getState(db, "session-link");
+    expect(after.world.visits.find((v) => v.id === s.messages.find((m) => m.link)!.visitId)!.status).toBe("avoin");
+    expect(await getLink(db, "x".repeat(22))).toBeNull();
+    expect(await getLink(db, "../../etc")).toBeNull();
   });
 });

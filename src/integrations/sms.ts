@@ -12,7 +12,7 @@ export interface SendResult {
   error?: string;
 }
 
-export class FakeSmsGateway {
+export class FakeGateway {
   private delivered = new Set<string>();
   private failuresLeft = new Map<string, number>();
   connection: Connection = "ok";
@@ -33,7 +33,13 @@ export class FakeSmsGateway {
     this.delivered.add(key);
     return { ok: true };
   }
+
+  /** Forgets earlier deliveries, used when the demo data is reset. */
+  forget() { this.delivered.clear(); this.failuresLeft.clear(); }
 }
+
+/** The SMS provider and the ERP behave the same way in the demo. */
+export { FakeGateway as FakeSmsGateway };
 
 export interface RetryOptions {
   maxAttempts?: number;
@@ -42,7 +48,7 @@ export interface RetryOptions {
 }
 
 /** Sends with exponential backoff: wait 1x, 2x, 4x the base delay between attempts. */
-export async function sendWithRetry(gw: FakeSmsGateway, key: string, opts: RetryOptions = {}): Promise<SendResult & { attempts: number }> {
+export async function sendWithRetry(gw: FakeGateway, key: string, opts: RetryOptions = {}): Promise<SendResult & { attempts: number }> {
   const max = opts.maxAttempts ?? 3;
   const base = opts.baseDelayMs ?? 600;
   let last: SendResult = { ok: false };
@@ -55,5 +61,6 @@ export async function sendWithRetry(gw: FakeSmsGateway, key: string, opts: Retry
   return { ...last, attempts: max };
 }
 
-/** One gateway for the whole app, like a real service would be. */
-export const gateway = new FakeSmsGateway();
+/** One gateway per external service for the whole app, like real services would be. */
+export const gateway = new FakeGateway();
+export const erpGateway = new FakeGateway();

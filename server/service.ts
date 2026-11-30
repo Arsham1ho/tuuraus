@@ -1,12 +1,15 @@
-import { FakeSmsGateway, sendWithRetry, type Connection } from "../src/integrations/sms.js";
+import { randomBytes } from "node:crypto";
+import { deliverEvents } from "../src/integrations/erp.js";
+import { FakeGateway, sendWithRetry, type Connection } from "../src/integrations/sms.js";
+import { linkView, findLinked, withLinks, type LinkView } from "../src/state/links.js";
 import { reducer, type Action, type State } from "../src/state/reducer.js";
-import { migrate, type Database } from "./db.js";
+import { migrate, type Database, type Db } from "./db.js";
 import { deleteSession, loadState, saveState } from "./repo.js";
 
 /** Actions a browser may send. Message status changes are server-only (see sendMessage). */
 const CLIENT_ACTIONS = new Set<Action["type"]>([
   "markSick", "undoSick", "assign", "reschedule", "autoAssign", "customerReply",
-  "setWeights", "setDate", "flowGo", "flowNew", "undo", "clearError",
+  "setWeights", "setDate", "flowGo", "flowNew", "undo", "clearError", "outboxRetry",
 ]);
 
 export class BadRequest extends Error {}
@@ -47,6 +50,20 @@ export async function getState(database: Database, sid: string): Promise<State> 
  * Applies one action in a transaction. The idempotency key makes retries safe:
  * if the browser resends a command after a network error, it is applied once.
  */
+/** Unguessable token for a customer link: 16 random bytes. */
+const newToken = () => randomBytes(16).toString("base64url");
+
+/** Saves a new state, giving new confirmation messages a customer link. */
+async function commit(db: Db, sid: string, prev: State, after: State): Promise<State> {
+  const next = withLinks(prev, after, newToken);
+  const had = new Set(prev.messages.map((m) => m.link).filter(Boolean));
+  for (const m of next.messages) {
+    if (m.link && !had.has(m.link)) await db.query("insert into links (token, session_id) values ($1, $2)", [m.link, sid]);
+  }
+  await saveState(db, sid, prev, next);
+  return next;
+}
+
 export async function runCommand(database: Database, sid: string, action: Action, key?: string): Promise<State> {
   await migrate(database);
   return database.withTx(async (db) => {
@@ -55,8 +72,7 @@ export async function runCommand(database: Database, sid: string, action: Action
       if (seen.rows.length) return loadState(db, sid);
     }
     const prev = await loadState(db, sid);
-    const next = reducer(prev, action);
-    await saveState(db, sid, prev, next);
+    const next = await commit(db, sid, prev, reducer(prev, action));
     if (key) await db.query("insert into commands (session_id, key) values ($1, $2)", [sid, key]);
     return next;
   });
@@ -78,7 +94,7 @@ export async function resetSession(database: Database, sid: string): Promise<Sta
 export async function sendMessage(database: Database, sid: string, messageId: string, connection: Connection, opts = { baseDelayMs: 250, latencyMs: 120 }): Promise<State> {
   await migrate(database);
   const key = `${sid}:${messageId}`;
-  const gw = new FakeSmsGateway();
+  const gw = new FakeGateway();
   gw.connection = connection;
   gw.latencyMs = opts.latencyMs;
 
@@ -120,9 +136,82 @@ export async function cleanupSessions(database: Database, days = 7): Promise<num
   await migrate(database);
   const old = await database.query<{ id: string }>(
     "select id from sessions where created_at < $1", [new Date(Date.now() - days * 86_400_000)]);
-  for (const { id } of old.rows) {
-    await database.query("delete from sms_deliveries where message_key like $1", [`${id}:%`]);
-    await deleteSession(database, id);
-  }
+  for (const { id } of old.rows) await deleteSession(database, id);
   return old.rows.length;
 }
+
+const PHONE = /^\+?[\d\s-]{6,20}$/;
+
+/**
+ * Webhook for an incoming text message (what an SMS provider would call).
+ * The autopilot in the reducer decides what to do with it.
+ */
+export async function receiveSms(database: Database, sid: string, from: unknown, text: unknown, key?: string): Promise<State> {
+  if (typeof from !== "string" || !PHONE.test(from)) throw new BadRequest("bad from");
+  if (typeof text !== "string" || !text.trim() || text.length > 320) throw new BadRequest("bad text");
+  return runCommand(database, sid, { type: "inboundSms", from, text }, key);
+}
+
+/**
+ * Delivers waiting outbox events to the (simulated) ERP, oldest first, with retries.
+ * The ERP gets the event key, so an event is never applied twice there.
+ * In production a background worker would do this; in the demo the planner's browser asks for it.
+ */
+export async function deliverOutbox(database: Database, sid: string, connection: Connection, opts = { baseDelayMs: 200, latencyMs: 60 }): Promise<State> {
+  await migrate(database);
+  const gw = new FakeGateway();
+  gw.connection = connection;
+  gw.latencyMs = opts.latencyMs;
+  const state = await getState(database, sid);
+  if (!state.outbox.some((e) => e.status === "pending")) return state;
+
+  const updates = await deliverEvents(state.outbox, gw, {
+    key: (e) => `${sid}:evt-${e.id}`,
+    baseDelayMs: opts.baseDelayMs,
+    seen: async (k) => (await database.query("select event_key from erp_deliveries where event_key = $1", [k])).rows.length > 0,
+    record: async (k) => { await database.query("insert into erp_deliveries (event_key) values ($1) on conflict (event_key) do nothing", [k]); },
+  });
+
+  return database.withTx(async (db) => {
+    const prev = await loadState(db, sid);
+    // Only events that are still waiting are updated; another request may have changed others meanwhile.
+    const waiting = new Set(prev.outbox.filter((e) => e.status === "pending").map((e) => e.id));
+    const next = updates.filter((u) => waiting.has(u.id)).reduce<State>(reducer, prev);
+    await saveState(db, sid, prev, next);
+    return next;
+  });
+}
+
+async function sessionOfLink(database: Database, token: unknown): Promise<{ sid: string; token: string } | null> {
+  if (typeof token !== "string" || !/^[\w-]{16,40}$/.test(token)) return null;
+  await migrate(database);
+  const r = await database.query<{ session_id: string }>("select session_id from links where token = $1", [token]);
+  return r.rows[0] ? { sid: r.rows[0].session_id, token } : null;
+}
+
+/** The customer's view of one confirmation link, or null for an unknown token. */
+export async function getLink(database: Database, token: unknown): Promise<LinkView | null> {
+  const found = await sessionOfLink(database, token);
+  if (!found) return null;
+  return linkView(await getState(database, found.sid), found.token);
+}
+
+export class Conflict extends Error {}
+
+/** The customer accepts or declines. Only a link that is still waiting can be answered. */
+export async function answerLink(database: Database, token: unknown, accepted: unknown): Promise<LinkView | null> {
+  if (typeof accepted !== "boolean") throw new BadRequest("bad accepted");
+  const found = await sessionOfLink(database, token);
+  if (!found) return null;
+  return database.withTx(async (db) => {
+    const prev = await loadState(db, found.sid);
+    const view = linkView(prev, found.token);
+    if (!view) return null;
+    if (view.state !== "waiting") throw new Conflict(view.state);
+    const msg = findLinked(prev, found.token)!;
+    const next = reducer(prev, { type: "customerReply", visitId: msg.visitId, accepted });
+    await saveState(db, found.sid, prev, next);
+    return linkView(next, found.token);
+  });
+}
+

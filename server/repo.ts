@@ -1,7 +1,7 @@
 import { buildWorld, DEMO_TODAY } from "../src/data/seed.js";
 import { WEIGHTS } from "../src/domain/rules.js";
 import type { Absence, Visit } from "../src/domain/types.js";
-import type { Flow, LogEntry, Message, State } from "../src/state/reducer.js";
+import type { Flow, InboundSms, LogEntry, Message, OutboxEvent, State } from "../src/state/reducer.js";
 import type { Db } from "./db.js";
 
 /**
@@ -47,20 +47,25 @@ export async function ensureSession(db: Db, sid: string): Promise<void> {
 }
 
 export async function deleteSession(db: Db, sid: string): Promise<void> {
-  for (const t of ["visits", "absences", "messages", "log_entries", "commands", "sessions"]) {
+  for (const t of ["visits", "absences", "messages", "log_entries", "commands", "outbox", "inbox", "links", "sessions"]) {
     await db.query(`delete from ${t} where ${t === "sessions" ? "id" : "session_id"} = $1`, [sid]);
   }
+  // Delivery records are keyed by session, so a reset session starts with a clean slate.
+  await db.query("delete from sms_deliveries where message_key like $1", [`${sid}:%`]);
+  await db.query("delete from erp_deliveries where event_key like $1", [`${sid}:%`]);
 }
 
 export async function loadState(db: Db, sid: string): Promise<State> {
   await ensureSession(db, sid);
   const base = buildWorld();
-  const [meta, visits, absences, messages, log] = await Promise.all([
+  const [meta, visits, absences, messages, log, outbox, inbox] = await Promise.all([
     db.query<{ date: string; flow: Flow; weights: State["weights"]; undo: State | null }>("select date, flow, weights, undo from sessions where id = $1", [sid]),
     db.query<VisitRow>("select * from visits where session_id = $1 order by id", [sid]),
     db.query<{ cleaner_id: string; from_date: string; to_date: string; reason: string }>("select cleaner_id, from_date, to_date, reason from absences where session_id = $1", [sid]),
-    db.query<{ id: string; visit_id: string; data: Message["data"]; status: Message["status"]; attempts: number }>("select id, visit_id, data, status, attempts from messages where session_id = $1 order by position", [sid]),
+    db.query<{ id: string; visit_id: string; data: Message["data"]; status: Message["status"]; attempts: number; link: string | null; reply: Message["reply"] | null }>("select id, visit_id, data, status, attempts, link, reply from messages where session_id = $1 order by position", [sid]),
     db.query<{ id: number; at: string; ev: LogEntry["ev"] }>("select id, at, ev from log_entries where session_id = $1 order by id desc", [sid]),
+    db.query<{ id: number; at: string; type: OutboxEvent["type"]; ref: string; data: OutboxEvent["data"]; status: OutboxEvent["status"]; attempts: number; error: string | null }>("select id, at, type, ref, data, status, attempts, error from outbox where session_id = $1 order by id desc", [sid]),
+    db.query<{ id: number; at: string; from_number: string; body: string; cleaner_id: string | null; result: InboundSms["result"] }>("select id, at, from_number, body, cleaner_id, result from inbox where session_id = $1 order by id desc", [sid]),
   ]);
   const m = meta.rows[0];
   return {
@@ -72,8 +77,13 @@ export async function loadState(db: Db, sid: string): Promise<State> {
     date: m.date,
     flow: m.flow,
     weights: m.weights,
-    messages: messages.rows.map((r) => ({ id: r.id, visitId: r.visit_id, data: r.data, status: r.status, attempts: Number(r.attempts) })),
+    messages: messages.rows.map((r) => ({
+      id: r.id, visitId: r.visit_id, data: r.data, status: r.status, attempts: Number(r.attempts),
+      ...(r.link ? { link: r.link } : {}), ...(r.reply ? { reply: r.reply } : {}),
+    })),
     log: log.rows.map((r) => ({ id: Number(r.id), at: r.at, ev: r.ev })),
+    outbox: outbox.rows.map((r) => ({ id: Number(r.id), at: r.at, type: r.type, ref: r.ref, data: r.data, status: r.status, attempts: Number(r.attempts), ...(r.error ? { error: r.error } : {}) })),
+    inbox: inbox.rows.map((r) => ({ id: Number(r.id), at: r.at, from: r.from_number, text: r.body, cleanerId: r.cleaner_id, result: r.result })),
     error: null,
     ...(m.undo ? { undo: m.undo } : {}),
   };
@@ -107,8 +117,8 @@ export async function saveState(db: Db, sid: string, prev: State, next: State): 
     await db.query("delete from messages where session_id = $1", [sid]);
     let pos = 0;
     for (const msg of next.messages) {
-      await db.query("insert into messages (session_id, id, visit_id, data, status, attempts, position) values ($1, $2, $3, $4, $5, $6, $7)",
-        [sid, msg.id, msg.visitId, JSON.stringify(msg.data), msg.status, msg.attempts, pos++]);
+      await db.query("insert into messages (session_id, id, visit_id, data, status, attempts, position, link, reply) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+        [sid, msg.id, msg.visitId, JSON.stringify(msg.data), msg.status, msg.attempts, pos++, msg.link ?? null, msg.reply ?? null]);
     }
   }
 
@@ -116,6 +126,32 @@ export async function saveState(db: Db, sid: string, prev: State, next: State): 
     await db.query("delete from log_entries where session_id = $1", [sid]);
     for (const l of next.log) {
       await db.query("insert into log_entries (session_id, id, at, ev) values ($1, $2, $3, $4)", [sid, l.id, l.at, JSON.stringify(l.ev)]);
+    }
+  }
+
+  // Outbox rows change status as they are delivered: insert new ones, update changed ones, drop trimmed ones.
+  if (prev.outbox !== next.outbox) {
+    const was = new Map(prev.outbox.map((e) => [e.id, e]));
+    for (const e of next.outbox) {
+      const b = was.get(e.id);
+      if (!b) {
+        await db.query("insert into outbox (session_id, id, at, type, ref, data, status, attempts, error) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+          [sid, e.id, e.at, e.type, e.ref, JSON.stringify(e.data), e.status, e.attempts, e.error ?? null]);
+      } else if (!same(b, e)) {
+        await db.query("update outbox set status = $3, attempts = $4, error = $5 where session_id = $1 and id = $2", [sid, e.id, e.status, e.attempts, e.error ?? null]);
+      }
+    }
+    const oldest = next.outbox.at(-1)?.id;
+    if (oldest !== undefined) await db.query("delete from outbox where session_id = $1 and id < $2", [sid, oldest]);
+  }
+
+  // Received texts never change, so only new ones are written.
+  if (prev.inbox !== next.inbox) {
+    const was = new Set(prev.inbox.map((m) => m.id));
+    for (const m of next.inbox) {
+      if (was.has(m.id)) continue;
+      await db.query("insert into inbox (session_id, id, at, from_number, body, cleaner_id, result) values ($1, $2, $3, $4, $5, $6, $7)",
+        [sid, m.id, m.at, m.from, m.text, m.cleanerId, JSON.stringify(m.result)]);
     }
   }
 }

@@ -14,6 +14,7 @@ import { Timeline, type Preview, type Selection } from "./ui/Timeline.js";
 import { VisitPanel } from "./ui/VisitPanel.js";
 import { Segmented } from "./ui/Segmented.js";
 import { WeekView } from "./ui/WeekView.js";
+import { Integrations } from "./ui/Integrations.js";
 
 const LANG_KEY = "tuuraus-lang";
 const THEME_KEY = "tuuraus-theme";
@@ -43,11 +44,15 @@ export default function App() {
 
 function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (l: Lang) => void; theme: Theme; toggleTheme: () => void }) {
   const t = useT();
-  const [state, dispatch, { mode, sync, send: sendMessage }] = useStore();
+  const [state, dispatch, { mode, sync, send: sendMessage, deliver, erpBusy }] = useStore();
   const [selection, setSelection] = useState<Selection>(null);
   const [toast, setToast] = useState<"log" | "copied" | null>(null);
   const [conn, setConn] = useState<Connection>("ok");
-  const [view, setView] = useState<"day" | "week">("day");
+  const [view, setView] = useState<"day" | "week" | "int">("day");
+  const [erpConn, setErpConn] = useState<Connection>("ok");
+
+  // Every change waits in the outbox until the ERP has it; deliver as soon as something is waiting.
+  useEffect(() => { void deliver(erpConn); }, [state.outbox, erpConn, erpBusy, deliver]);
   const [preview, setPreviewState] = useState<Preview | null>(null);
   const setPreview = useCallback((p: Preview | null) => setPreviewState(p), []);
   const { world, date, flow } = state;
@@ -129,7 +134,8 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
 
   const toastText = toast === "copied" ? t.copied : toast === "log" && state.log[0] ? t.log(state.log[0].ev) : "";
   const lastKind = toast === "log" ? state.log[0]?.ev.k : undefined;
-  const toastTone = lastKind === "smsRetry" || lastKind === "declined" ? "warn" : lastKind === "smsGaveUp" ? "bad" : "good";
+  const toastTone = lastKind === "smsRetry" || lastKind === "declined" || lastKind === "inUnclear" || lastKind === "inUnknown" || lastKind === "inAlready" ? "warn"
+    : lastKind === "smsGaveUp" || lastKind === "erpFailed" ? "bad" : "good";
   const canUndo = toast === "log" && !!state.undo && lastKind !== "undone";
   const showPreview = visit?.status === "avoin" || (!selection && flow.step === 3);
 
@@ -155,15 +161,15 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
 
 
       <div className="daybar">
-        <div className="daynav">
+        {view === "int" ? <h2 className="day">{t.viewInt}</h2> : <div className="daynav">
           <button type="button" className="btn ghost icon-btn" onClick={() => go(view === "week" ? stepWeek(-1) : prevWorkingDay(date))} disabled={date <= DEMO_TODAY || (view === "week" && weekDays(date)[0] <= DEMO_TODAY)} aria-label={t.prevDay}><Icon name="left" size={18} /></button>
           <h2 className="day">{view === "week" ? `${t.date(weekDays(date)[0])}–${t.date(weekDays(date)[4])}` : `${t.date(date)} 2026`}</h2>
           <button type="button" className="btn ghost icon-btn" onClick={() => go(view === "week" ? stepWeek(1) : nextWorkingDay(date))} aria-label={t.nextDay}><Icon name="right" size={18} /></button>
           {date !== DEMO_TODAY && <button type="button" className="link" onClick={() => go(DEMO_TODAY)}>{t.toDemoDay}</button>}
-        </div>
+        </div>}
         <div className="day-actions">
           <Segmented ariaLabel={`${t.viewDay} / ${t.viewWeek}`} value={view} onChange={setView}
-            options={[{ value: "day", label: t.viewDay }, { value: "week", label: t.viewWeek }]} />
+            options={[{ value: "day", label: t.viewDay }, { value: "week", label: t.viewWeek }, { value: "int", label: t.viewInt }]} />
           <ul className="kpis" role="status">
             {openToday.length > 0
               ? <li className="kpi bad" title={t.openCount(openToday.length)}><b>{openToday.length}</b>{t.kpiOpen}</li>
@@ -180,9 +186,11 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
         </div>
       )}
 
-      <main className="grid">
+      <main className={`grid${view === "int" ? " int-first" : ""}`}>
         <section className="surface glass tl-card">
-          {view === "week"
+          {view === "int"
+            ? <Integrations state={state} erpConn={erpConn} setErpConn={setErpConn} busy={erpBusy} onRetry={() => dispatch({ type: "outboxRetry" })} />
+            : view === "week"
             ? <WeekView world={world} date={date} onOpenDay={(d) => { go(d); setView("day"); }} />
             : <Timeline world={world} date={date} selection={selection} onSelect={setSelection} preview={showPreview ? preview : null} />}
         </section>

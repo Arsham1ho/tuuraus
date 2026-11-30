@@ -18,6 +18,9 @@ export async function createDevApi() {
     "/api/reset": (await import("../api/reset.js")).default,
     "/api/send": (await import("../api/send.js")).default,
     "/api/health": (await import("../api/health.js")).default,
+    "/api/inbound-sms": (await import("../api/inbound-sms.js")).default,
+    "/api/deliver": (await import("../api/deliver.js")).default,
+    "/api/link": (await import("../api/link.js")).default,
   };
 
   return async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
