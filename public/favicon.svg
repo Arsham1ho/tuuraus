@@ -4,7 +4,7 @@
   <!-- the open slot: a visit whose regular cleaner is away -->
   <rect x="10.5" y="13.5" width="31" height="13" rx="6.5" fill="none" stroke="#ffffff" stroke-opacity=".6" stroke-width="2.8" stroke-dasharray="5 3.6"/>
   <!-- the hand-over to another row -->
-  <path d="M17 29.5v4.5a6 6 0 0 0 6 6h0.5" fill="none" stroke="#d4f36b" stroke-width="3" stroke-linecap="round"/>
+  <path d="M17 29.5v4.5a6 6 0 0 0 6 6h0.5" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
   <!-- the same visit, covered by a substitute -->
-  <rect x="23" y="34" width="31" height="13" rx="6.5" fill="#d4f36b"/>
+  <rect x="23" y="34" width="31" height="13" rx="6.5" fill="#ffffff"/>
 </svg>

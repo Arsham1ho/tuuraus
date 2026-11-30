@@ -1,7 +1,15 @@
 /**
- * Image slot for a person or a home. Shows the photo when there is one;
- * otherwise a drawn illustration picked from the name, so the same person or
- * home looks the same on every screen. The people are made up, so no photos.
+ * Portraits of the made-up cleaners, keyed by first name (the customer page only knows the first name).
+ * Photos: randomuser.me, picked from UI Faces' set of people who agreed to appear in mock-ups.
+ */
+const PORTRAITS: Record<string, string> = {
+  Mikko: "/people/mikko.jpg", Satu: "/people/satu.jpg", Kaisa: "/people/kaisa.jpg", Tero: "/people/tero.jpg",
+  Hanna: "/people/hanna.jpg", Riikka: "/people/riikka.jpg", Jussi: "/people/jussi.jpg", Marjut: "/people/marjut.jpg",
+};
+
+/**
+ * Image slot for a person or a home. People get their portrait; homes get a drawing
+ * picked from the name (in greys), so the same home looks the same on every screen.
  */
 export function Avatar({ name, size = 32, muted = false, home = false, photo }: {
   name: string;
@@ -11,7 +19,8 @@ export function Avatar({ name, size = 32, muted = false, home = false, photo }: 
   photo?: string;
 }) {
   const cls = `avatar${home ? " home" : ""}${muted ? " muted" : ""}`;
-  if (photo) return <img className={cls} src={photo} width={size} height={size} alt={name} />;
+  const src = photo ?? (home ? undefined : PORTRAITS[name.split(" ")[0]]);
+  if (src) return <img className={cls} src={src} width={size} height={size} alt="" loading="lazy" decoding="async" />;
   const known = name.trim() && name !== "?";
   return (
     <span className={`${cls}${known ? " art" : " ph"}`} style={{ width: size, height: size }} aria-hidden="true">
@@ -41,7 +50,7 @@ function hash(s: string): number {
 }
 const pick = <T,>(xs: readonly T[], seed: number, salt: number): T => xs[(((seed >>> (salt * 3)) ^ (seed >>> 17)) >>> 0) % xs.length];
 
-const BG = ["#dbe7ff", "#ffe3d3", "#dff3e6", "#efe3ff", "#fff1c9", "#d9f1f3", "#ffdfe8"] as const;
+const BG = ["#ececee", "#e4e4e7", "#efefef", "#e0e0e3", "#e8e8ea"] as const;
 const SKIN = ["#f6d3b8", "#eebd98", "#d9a077", "#b97a52", "#8d5a3b"] as const;
 const HAIR = ["#2b211c", "#4a3123", "#7a4b2a", "#b5793e", "#d9b26f", "#9a9a9a", "#a0462c"] as const;
 const SHIRT = ["#3b74e6", "#0f9488", "#8656c9", "#e0663b", "#2f3a4f", "#c9455d"] as const;
@@ -81,8 +90,8 @@ function Face({ seed, name }: { seed: number; name: string }) {
   );
 }
 
-const WALL = ["#f3e6d1", "#e9eef5", "#f6d9cf", "#dfe9dc", "#fbf0c9"] as const;
-const WOOD = ["#c4553c", "#e3b04b", "#5f8fbf", "#7aa37a", "#b35a6a"] as const;
+const WALL = ["#ffffff", "#f1f1f2", "#e6e6e8", "#d9d9dc", "#f7f7f7"] as const;
+const WOOD = ["#2a2a2e", "#4a4a50", "#6c6c73", "#1b1b1f", "#8d8d94"] as const;
 
 /** Three Finnish home types: apartment block, row house, wooden house. */
 function Home({ seed }: { seed: number }) {
@@ -95,11 +104,11 @@ function Home({ seed }: { seed: number }) {
         <rect width="40" height="40" fill={bg} />
         <rect x="11" y="8" width="18" height="27" rx="1.2" fill={wall} stroke="#00000014" />
         <rect x="10" y="7" width="20" height="2" rx="1" fill="#2f3a4f" opacity=".6" />
-        <g fill="#5f8fbf" opacity=".85">
+        <g fill="#8d8d94" opacity=".85">
           {[12, 18, 24].map((y) => [14, 21.5].map((x) => <rect key={`${x}-${y}`} x={x} y={y} width="4.5" height="3.6" rx=".5" />))}
         </g>
         <rect x="18" y="30" width="4" height="5" fill="#2f3a4f" opacity=".7" />
-        <rect x="4" y="35" width="32" height="5" fill="#8fbf7f" />
+        <rect x="4" y="35" width="32" height="5" fill="#c8c8cc" />
       </>
     );
   }
@@ -112,7 +121,7 @@ function Home({ seed }: { seed: number }) {
         <path d="M3 21.5 12 13.5l8 7 8-7 9 8" stroke="#2f3a4f" strokeWidth="1.6" fill="none" strokeLinejoin="round" opacity=".7" />
         <g fill="#fff" opacity=".9"><rect x="7" y="24" width="3.6" height="3.6" rx=".4" /><rect x="23" y="24" width="3.6" height="3.6" rx=".4" /></g>
         <g fill="#2f3a4f" opacity=".7"><rect x="13.4" y="26" width="3.2" height="9" /><rect x="29.4" y="26" width="3.2" height="9" /></g>
-        <rect x="0" y="35" width="40" height="5" fill="#8fbf7f" />
+        <rect x="0" y="35" width="40" height="5" fill="#c8c8cc" />
       </>
     );
   }
@@ -127,7 +136,7 @@ function Home({ seed }: { seed: number }) {
       <g fill="#fff"><rect x="11" y="23" width="5" height="5" rx=".4" /><rect x="24" y="23" width="5" height="5" rx=".4" /></g>
       <g stroke="#fff" strokeWidth="1.1"><path d="M11 25.5h5M13.5 23v5M24 25.5h5M26.5 23v5" stroke={wood} /></g>
       <rect x="18" y="27" width="4" height="8" fill="#2f3a4f" opacity=".75" />
-      <rect x="0" y="35" width="40" height="5" fill="#8fbf7f" />
+      <rect x="0" y="35" width="40" height="5" fill="#c8c8cc" />
     </>
   );
 }
