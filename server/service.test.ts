@@ -2,7 +2,7 @@ import { newDb } from "pg-mem";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DEMO_TODAY } from "../src/data/seed.js";
 import { fromPool, type Database } from "./db.js";
-import { BadRequest, getState, parseAction, resetSession, runCommand, sendMessage } from "./service.js";
+import { BadRequest, cleanupSessions, getState, parseAction, resetSession, runCommand, sendMessage } from "./service.js";
 
 let db: Database;
 beforeEach(() => {
@@ -91,5 +91,16 @@ describe("absence reasons", () => {
     expect(s.world.absences[0]).toMatchObject({ cleanerId: "c3", reason: "loma", to: "2026-12-11" });
     expect(() => parseAction({ type: "markSick", cleanerId: "c3", from: DEMO_TODAY, to: DEMO_TODAY, reason: "party" })).toThrow(BadRequest);
     expect(() => parseAction({ type: "markSick", cleanerId: "c3", from: "2026-12-11", to: DEMO_TODAY })).toThrow(BadRequest);
+  });
+
+  it("cleans up sessions older than a week and keeps new ones", async () => {
+    await runCommand(db, "session-old", sick);
+    await getState(db, "session-new");
+    await db.query("update sessions set created_at = now() - interval '8 days' where id = 'session-old'");
+    expect(await cleanupSessions(db)).toBe(1);
+    const left = await db.query<{ id: string }>("select id from sessions");
+    expect(left.rows.map((r) => r.id)).toEqual(["session-new"]);
+    const rows = await db.query("select 1 from visits where session_id = 'session-old'");
+    expect(rows.rows.length).toBe(0);
   });
 });

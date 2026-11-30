@@ -114,3 +114,15 @@ export async function sendMessage(database: Database, sid: string, messageId: st
     return state;
   });
 }
+
+/** Deletes demo sessions older than `days` with all their rows. Run daily by a Vercel cron. */
+export async function cleanupSessions(database: Database, days = 7): Promise<number> {
+  await migrate(database);
+  const old = await database.query<{ id: string }>(
+    "select id from sessions where created_at < $1", [new Date(Date.now() - days * 86_400_000)]);
+  for (const { id } of old.rows) {
+    await database.query("delete from sms_deliveries where message_key like $1", [`${id}:%`]);
+    await deleteSession(database, id);
+  }
+  return old.rows.length;
+}

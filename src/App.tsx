@@ -77,14 +77,18 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
   }, [selection]);
 
   // Short confirmation after every action that writes to the log.
+  // The saved state that arrives on load is not a new action, so it gets no toast.
+  const loaded = useRef(false);
   useEffect(() => {
+    if (mode === "connecting") return;
     const top = state.log[0];
+    if (!loaded.current) { loaded.current = true; lastLog.current = top?.id ?? 0; return; }
     if (!top) { lastLog.current = 0; return; }
     if (top.id !== lastLog.current) {
       lastLog.current = top.id;
       setToast("log");
     }
-  }, [state.log]);
+  }, [state.log, mode]);
   useEffect(() => {
     if (!toast) return;
     const id = setTimeout(() => setToast(null), state.undo ? 6500 : 4000);

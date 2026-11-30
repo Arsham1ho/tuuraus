@@ -8,6 +8,13 @@ Selaimessa toimiva minidemo siivousyrityksen päivittäiseen työnjohtoon. Tehty
 
 **Demo:** https://tuuraus.vercel.app · **Lähdekoodi:** https://github.com/Arsham1ho/tuuraus
 
+<img src="docs/flow.png" alt="Vaihe 3: tuuraajan valinta. Paras ehdotus perusteluineen ja katkoviivalla merkitty esikatselu päivänäkymässä." />
+
+<p>
+  <img src="docs/week.png" width="68%" alt="Viikkonäkymä: kaikkien siivoojien viikko ja yhteenveto" />
+  <img src="docs/mobile.png" width="28%" alt="Sama työnkulku puhelimella" />
+</p>
+
 ## Näin kokeilet (2 min)
 
 Sovellus ohjaa viiden vaiheen läpi:
@@ -62,7 +69,7 @@ flowchart LR
 | Sama reducer selaimessa ja palvelimella | Säännöt yhdessä paikassa, käyttöliittymä reagoi heti | Palvelin lataa istunnon tilan jokaiseen komentoon (riittää tähän kokoon) |
 | Komennot eivät suoraan CRUD-kutsuja | Jokainen muutos on nimetty toiminto, joka voidaan validoida, kirjata ja kumota | Uusi toiminto vaatii reducer-haaran ja validoinnin |
 | Idempotenssiavain + transaktio | Verkkovirheen jälkeinen uudelleenlähetys ei tee muutosta kahdesti | Pieni `commands`-taulu |
-| Istunto per kävijä | Julkinen demo: arvioijat eivät sotke toistensa dataa | Vanhat istunnot pitäisi siivota ajastetusti (ei vielä tehty) |
+| Istunto per kävijä | Julkinen demo: arvioijat eivät sotke toistensa dataa | Yli viikon vanhat istunnot poistetaan ajastetusti joka yö |
 | Viitetiedot koodissa (siivoojat, asiakkaat) | Oikeassa järjestelmässä ne tulisivat ERP:stä integraation kautta | Ei muokattavissa käyttöliittymästä |
 | Selaintila ilman tietokantaa | Demo toimii aina, myös `npm run dev` ilman tiliä | Kaksi tilaa testattava (molemmille on selaintestit) |
 
@@ -77,6 +84,7 @@ Sama liiketoimintalogiikka (`src/domain`, `src/state/reducer.ts`) ajetaan sekä 
 | `POST /api/send` | Asiakasviestin lähetys simuloidun tekstiviestipalvelun kautta, uudelleenyritykset palvelimella |
 | `POST /api/reset` | Uusi esimerkkidata tälle istunnolle |
 | `GET /api/health` | Onko API ja tietokanta käytettävissä |
+| `GET /api/cleanup` | Ajastettu (Vercel Cron, joka yö): poistaa yli viikon vanhat demoistunnot. Vaatii `CRON_SECRET`-avaimen |
 
 - **Jokaisella kävijällä oma hiekkalaatikko:** selain luo anonyymin istuntotunnuksen (`X-Session-Id`), joten arvioijat eivät näe toistensa muutoksia.
 - **Luotettava tiedonsiirto:** jokaisella komennolla on `Idempotency-Key`; jos selain lähettää saman komennon uudelleen verkkovirheen jälkeen, se suoritetaan vain kerran. Komento ajetaan tietokantatransaktiossa, ja tekstiviestin toimitus kirjataan tauluun, joten samaa viestiä ei toimiteta kahdesti.
@@ -120,7 +128,7 @@ Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän saira
 
 ## Testaus
 
-- **49 yksikkötestiä (Vitest)**, joista 10 palvelimelle Postgres-tietokantaa vasten ja 6 reunatapauksille (esim. jo hoidetun käynnin uudelleenvaraus, päällekkäinen poissaolo), säännöille, automaattiselle täytölle, painoille, kustannuksille, raportille, viestipalvelun uudelleenyrityksille ja käännöksille: poissa oleva ei saa ehdotusta, allergia estää, ikkunanpesu vain koulutetuille, ajomatka huomioidaan, viikkotunnit eivät ylity, ei päällekkäisyyksiä, kodin tunteva sijoittuu korkeammalle, 30 min raja, uusi aika ei osu viikonloppuun, pyhäpäivään tai klo 8–18 ulkopuolelle.
+- **50 yksikkötestiä (Vitest)**, joista 11 palvelimelle Postgres-tietokantaa vasten ja 6 reunatapauksille (esim. jo hoidetun käynnin uudelleenvaraus, päällekkäinen poissaolo), säännöille, automaattiselle täytölle, painoille, kustannuksille, raportille, viestipalvelun uudelleenyrityksille ja käännöksille: poissa oleva ei saa ehdotusta, allergia estää, ikkunanpesu vain koulutetuille, ajomatka huomioidaan, viikkotunnit eivät ylity, ei päällekkäisyyksiä, kodin tunteva sijoittuu korkeammalle, 30 min raja, uusi aika ei osu viikonloppuun, pyhäpäivään tai klo 8–18 ulkopuolelle.
 - **11 selaintestiä (Playwright)**, joista 3 oikeaa API:a vasten (myös hidas ensimmäinen lataus): koko viisivaiheinen työnkulku esikatseluineen ja kumoamisineen, koko työnkulku kaikkine poikkeuksineen, automaattinen täyttö ja asiakkaan vastaus, painojen säätö, viestien lähetys epävakaalla yhteydellä, raportin lataus, tilan säilyminen ja palautus sekä kielen vaihto.
 - **Käsin:** puhelimen ja tietokoneen näytöllä, näppäimistöllä, sivun päivitys.
 - Käytin tekoälytyökalua (Claude Code) koodin kirjoittamisen apuna. Määrittelin säännöt itse, luin koodin ja varmistin toiminnan testeillä sekä käymällä jokaisen näkymän läpi.
@@ -130,9 +138,9 @@ Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän saira
 - Oikea reititys ajomatkoille (nyt arvio linnuntiestä).
 - Asiakkaan sairastapaus sekä 14 päivän peruutussääntö laskutukseen.
 - Kirjautuminen ja roolit sekä integraatio toiminnanohjausjärjestelmän kalentereihin (nyt viitetiedot tulevat esimerkkidatasta).
-- Oikea tekstiviestipalvelu (nyt simuloitu palvelu selaimessa).
-- Lomat ja useamman päivän poissaolot suunnitellusti etukäteen, ei vain sairastumiset.
-- Painojen tallennus yrityksen asetuksiksi (nyt ne tallentuvat vain selaimeen).
+- Oikea tekstiviestipalvelu (nyt simuloitu palvelu palvelimella).
+- Poissaolojen kirjaus pidemmälle etukäteen kalenterista (nyt tästä päivästä enintään työviikko).
+- Painojen tallennus yrityksen asetuksiksi (nyt ne tallentuvat istuntokohtaisesti).
 
 ## Rakenne
 
@@ -141,7 +149,7 @@ src/domain/   säännöt: types, rules, time, distance, substitutes, reschedule,
 src/data/     kuvitteellinen esimerkkidata
 src/state/    tila: reducer (jaettu palvelimen kanssa), selaimen tallennus ja API-asiakas
 server/       tietokantakerros, istunnot, komennot, viestipalvelu (+ testit)
-api/          Vercel-funktiot: state, command, send, reset, health
+api/          Vercel-funktiot: state, command, send, reset, health, cleanup
 src/i18n.tsx  suomen- ja englanninkieliset tekstit
 src/ui/       päivänäkymä, käynnin ja siivoojan paneelit
 e2e/          Playwright-testit

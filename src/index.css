@@ -711,6 +711,7 @@ footer { color: var(--muted); font-size: var(--fs-xs); text-align: center; paddi
 /* ---------- phones: the task first, the schedule second ---------- */
 @media (max-width: 960px) {
   .grid { display: flex; flex-direction: column; }
+  .grid > * { min-width: 0; align-self: stretch; }
   .side { order: -1; }
   .tl-row { grid-template-columns: 124px 1fr; min-height: 70px; }
   .who-btn { gap: 8px; }
