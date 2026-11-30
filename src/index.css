@@ -81,7 +81,6 @@
   /* type, space, shape, motion */
   --font: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: "Plus Jakarta Sans Variable", ui-sans-serif, sans-serif;
-  --font-serif: "Newsreader", Georgia, serif;
   /* type scale: 12 only for ticks and legend, 13 is the smallest reading size */
   --fs-2xs: 0.75rem;   /* 12 */
   --fs-xs: 0.8125rem;  /* 13 */
@@ -267,7 +266,7 @@ b { font-weight: 600; }
 .guide { padding: var(--s5) var(--s6); border-radius: var(--r-lg); }
 .guide-head { display: flex; align-items: baseline; gap: var(--s4); flex-wrap: wrap; }
 .guide h2 { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 700; letter-spacing: -0.025em; }
-.hl { font-family: var(--font-serif); font-style: italic; font-weight: 400; letter-spacing: 0; padding: 0 0.12em; background: linear-gradient(transparent 58%, var(--highlight) 58%, var(--highlight) 92%, transparent 92%); }
+.hl { color: var(--accent); }
 .guide-count { font-size: var(--fs-sm); color: var(--muted); flex: 1; }
 .steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s3); margin-top: var(--s4); }
 .steps li { display: flex; flex-direction: column; gap: 6px; padding: var(--s3) var(--s4); border-radius: var(--r-md); font-size: var(--fs-sm); color: var(--ink-2); background: var(--card-fill); border: 1px solid var(--card-border); transition: background var(--med) var(--ease), color var(--med) var(--ease), box-shadow var(--med) var(--ease); }
@@ -929,7 +928,6 @@ footer { color: var(--muted); font-size: var(--fs-xs); text-align: center; paddi
 .intro-hero { display: flex; flex-direction: column; gap: var(--s5); }
 .intro-eyebrow { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--btn-glass); box-shadow: var(--btn-glass-shadow); border: 1px solid var(--btn-glass-border); font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .intro-hero h2 { font-family: var(--font-display); font-size: clamp(2.5rem, 5.4vw, 4.25rem); font-weight: 800; letter-spacing: -0.035em; word-spacing: 0.06em; line-height: 1.02; }
-.intro-hero h2 .hl { font-weight: 500; letter-spacing: -0.02em; }
 .intro-lead { font-size: 1.125rem; line-height: 1.5; color: var(--ink-2); max-width: 38ch; }
 .intro-cta { display: flex; gap: var(--s2); flex-wrap: wrap; margin-top: var(--s2); }
 .intro-cta .btn { height: 50px; padding: 0 24px; text-decoration: none; font-size: var(--fs-base); }

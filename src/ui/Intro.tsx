@@ -14,7 +14,7 @@ const SMS = { from: "+358 40 000 0001", fi: "Huomenta, kuumetta yöllä. En pä�
 const COPY = {
   fi: {
     time: "Arkiaamu 06.45",
-    title: ["Siivooja sairastui.", "Kolme kotia", "odottaa."],
+    title: ["Siivooja sairastui", "Kolme kotia", "odottaa"],
     lead: "Tuuraus löytää tuuraajat, kertoo asiakkaille ja pitää laatulupauksen.",
     start: "Aloita aamu",
     code: "Lähdekoodi",
@@ -47,7 +47,7 @@ const COPY = {
   },
   en: {
     time: "Weekday 6.45 am",
-    title: ["A cleaner is sick.", "Three homes are", "waiting."],
+    title: ["A cleaner is sick", "Three homes are", "waiting"],
     lead: "Tuuraus finds substitutes, tells the customers and keeps the quality promise.",
     start: "Start the morning",
     code: "Source code",
