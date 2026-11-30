@@ -14,13 +14,14 @@ test("changes are saved on the server and survive a fresh browser", async ({ pag
 
   // Same session id, empty local storage otherwise: everything must come from the server.
   const sid = await page.evaluate(() => localStorage.getItem("tuuraus-session"));
-  await page.evaluate((id) => { localStorage.clear(); localStorage.setItem("tuuraus-session", id!); }, sid);
+  await page.evaluate((id) => { localStorage.clear(); localStorage.setItem("tuuraus-session", id!); localStorage.setItem("tuuraus-intro", "seen"); }, sid);
   await page.reload();
   await expect(page.getByText("Käynti 2/3")).toBeVisible();
   await expect(page.getByTitle("2 käyntiä ilman siivoojaa")).toBeVisible();
 
   // Another visitor gets their own sandbox.
   const other = await context.browser()!.newPage();
+  await other.addInitScript(() => localStorage.setItem("tuuraus-intro", "seen"));
   await other.goto(page.url());
   await expect(other.getByRole("heading", { name: "Kuka on poissa?" })).toBeVisible();
   await other.close();

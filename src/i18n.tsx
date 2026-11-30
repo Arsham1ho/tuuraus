@@ -68,6 +68,7 @@ const signed = (n: number) => `${n > 0 ? "+" : ""}${n}`;
 const fi = {
   lang: "fi" as Lang,
   subtitle: "Tuuraajan haku, kun siivooja sairastuu",
+  introOpen: "Esittely",
   demo: "Demo",
   reset: "Palauta esimerkkidata",
   resetConfirm: "Palautetaanko esimerkkidata? Tekemäsi muutokset poistuvat.",
@@ -345,6 +346,7 @@ type Dict = typeof fi;
 const en: Dict = {
   lang: "en",
   subtitle: "Find a substitute when a cleaner falls sick",
+  introOpen: "Introduction",
   demo: "Demo",
   reset: "Reset sample data",
   resetConfirm: "Reset the sample data? Your changes will be lost.",

@@ -15,6 +15,9 @@ import { VisitPanel } from "./ui/VisitPanel.js";
 import { Segmented } from "./ui/Segmented.js";
 import { WeekView } from "./ui/WeekView.js";
 import { Integrations } from "./ui/Integrations.js";
+import { Intro } from "./ui/Intro.js";
+
+const INTRO_KEY = "tuuraus-intro";
 
 const LANG_KEY = "tuuraus-lang";
 const THEME_KEY = "tuuraus-theme";
@@ -50,6 +53,9 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
   const [conn, setConn] = useState<Connection>("ok");
   const [view, setView] = useState<"day" | "week" | "int">("day");
   const [erpConn, setErpConn] = useState<Connection>("ok");
+  // First visit starts with the intro; afterwards straight to the planner. The logo brings it back.
+  const [intro, setIntro] = useState(() => localStorage.getItem(INTRO_KEY) !== "seen");
+  const startDemo = () => { localStorage.setItem(INTRO_KEY, "seen"); setIntro(false); window.scrollTo(0, 0); };
 
   // Every change waits in the outbox until the ERP has it; deliver as soon as something is waiting.
   useEffect(() => { void deliver(erpConn); }, [state.outbox, erpConn, erpBusy, deliver]);
@@ -142,11 +148,12 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
   return (
     <div className="app">
       <header className="top glass">
-        <div className="brand" title={t.subtitle}>
-          <Logo size={30} />
-          <h1>Tuuraus</h1>
-        </div>
-        <Stepper state={state} dispatch={dispatch} />
+        <h1 className="brand">
+          <button type="button" className="brand-btn" title={t.introOpen} onClick={() => { setIntro(true); window.scrollTo(0, 0); }}>
+            <Logo size={30} /><span className="brand-name">Tuuraus</span>
+          </button>
+        </h1>
+        {intro ? <span /> : <Stepper state={state} dispatch={dispatch} />}
         <div className="top-actions">
           {mode !== "connecting" && (
             <span className={`sync ${sync === "error" ? "err" : mode === "server" ? (sync === "saving" ? "busy" : "ok") : "off"}`}
@@ -159,7 +166,7 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
         </div>
       </header>
 
-
+      {intro ? <Intro onStart={startDemo} /> : <>
       <div className="daybar">
         {view === "int" ? <h2 className="day">{t.viewInt}</h2> : <div className="daynav">
           <button type="button" className="btn ghost icon-btn" onClick={() => go(view === "week" ? stepWeek(-1) : prevWorkingDay(date))} disabled={date <= DEMO_TODAY || (view === "week" && weekDays(date)[0] <= DEMO_TODAY)} aria-label={t.prevDay}><Icon name="left" size={18} /></button>
@@ -214,6 +221,7 @@ function Planner({ lang, setLang, theme, toggleTheme }: { lang: Lang; setLang: (
       </main>
 
       <footer>{t.footerShort}</footer>
+      </>}
 
       <div className={`toast t-${toastTone}${toast ? " show" : ""}`} role="status" aria-live="polite">
         {toastText && <><Icon name={toastTone === "good" ? "checkCircle" : "alertCircle"} size={17} /><span>{toastText}</span></>}
