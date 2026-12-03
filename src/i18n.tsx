@@ -184,12 +184,12 @@ const fi = {
   customerConfirmed: "Asiakas vahvisti",
   customerDeclined: "Asiakas ei hyväksy",
   howScore: "Miten pisteet lasketaan?",
-  scoreIntro: "Kovat säännöt karsivat ensin ne, jotka eivät voi tulla: poissaolo, osaaminen, allergia, viikkotunnit ja vapaa aika ajomatkoineen. Muut saavat pisteitä alla olevista asioista. Painot ovat liiketoimintapäätös: säädä niitä ja katso, miten järjestys muuttuu.",
+  scoreIntro: "Ensin karsitaan ne, jotka eivät voi tulla. Muut järjestetään näillä painoilla.",
   wKnows: "Tuntee kodin",
   wDrive: "Lyhyt ajomatka",
   wStart: "Aloitus ennallaan",
   wHours: "Tasainen tuntikuorma",
-  upTo: (n: number) => `enintään ${n} p`,
+  upTo: (n: number) => `${n} p`,
   resetWeights: "Palauta oletuspainot",
   mapAria: (d: string) => `Kartta: asiakas ${d} ja tuuraajien ajomatkat`,
   mapCaption: "Kaavamainen kartta demon koordinaateista. Viiva näyttää, mistä tuuraaja ajaa.",
@@ -489,12 +489,12 @@ const en: Dict = {
   customerConfirmed: "Customer confirmed",
   customerDeclined: "Customer declined",
   howScore: "How is the score calculated?",
-  scoreIntro: "Hard rules first remove those who cannot come: absence, skills, allergies, weekly hours and free time including travel. The rest get points for the things below. The weights are a business decision: adjust them and watch the order change.",
+  scoreIntro: "Anyone who can't come is ruled out first. The rest are ranked by these weights.",
   wKnows: "Knows the home",
   wDrive: "Short drive",
   wStart: "Start time unchanged",
   wHours: "Even workload",
-  upTo: (n) => `up to ${n} pts`,
+  upTo: (n) => `${n} pts`,
   resetWeights: "Reset default weights",
   mapAria: (d) => `Map: customer in ${d} and the substitutes' drives`,
   mapCaption: "Schematic map drawn from the demo coordinates. Each line shows where a substitute drives from.",
@@ -705,6 +705,17 @@ export function makeT(lang: Lang) {
     }
   };
 
+  /** A two-word version for chips; the full reason goes in the tooltip. */
+  const rejectShort = (r: RejectReason): string => {
+    switch (r.code) {
+      case "absent": return lang === "fi" ? "Poissa" : "Away";
+      case "skill": return lang === "fi" ? "Ei koulutusta" : "Not trained";
+      case "allergy": return lang === "fi" ? `Allergia: ${PET.fi[r.pet]}` : `Allergy: ${PET.en[r.pet]}`;
+      case "hoursFull": return lang === "fi" ? `Tunnit ${hrs(r.h)}/${hrs(r.max)}` : `Hours ${hrs(r.h)}/${hrs(r.max)}`;
+      case "noTime": return lang === "fi" ? "Ei vapaata aikaa" : "No free time";
+    }
+  };
+
   const reject = (r: RejectReason): string => {
     switch (r.code) {
       case "absent": return lang === "fi" ? "Poissa (sairas tai lomalla)" : "Absent (sick or on holiday)";
@@ -819,7 +830,7 @@ export function makeT(lang: Lang) {
   };
 
   return {
-    ...d, date, time, hrs, eur, reason, reject, log, error, message,
+    ...d, date, time, hrs, eur, reason, reject, rejectShort, log, error, message,
     service: (s: ServiceType) => SERVICE[lang][s],
     pet: (p: Pet) => PET[lang][p],
     accessOf: (a: Access) => ACCESS[lang][a],

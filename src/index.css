@@ -1091,3 +1091,23 @@ body::before {
 .in-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip.in-by { background: var(--well); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .chip.in-by.ai { background: var(--ink); color: var(--paper); }
+/* "more details": reasons as chips, sliders with a value pill and a glass knob */
+.rejected { gap: 6px; }
+.rejected li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.rejected li b { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rejected .chip { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.chip.rj-absent { background: var(--bad-soft); color: var(--bad); }
+.chip.rj-allergy, .chip.rj-hoursFull { background: var(--warn-soft); color: var(--warn); }
+.chip.rj-noTime, .chip.rj-skill { background: var(--well); color: var(--ink-2); }
+.weights { gap: var(--s4); }
+.w-label { align-items: center; }
+.w-val { padding: 2px 9px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: var(--fs-xs); font-weight: 650; font-variant-numeric: tabular-nums; }
+.w-row input[type="range"] { -webkit-appearance: none; appearance: none; height: 6px; margin: 8px 0 2px; border-radius: 999px; cursor: pointer;
+  background: linear-gradient(var(--ink), var(--ink)) 0 / var(--p, 50%) 100% no-repeat, var(--well); box-shadow: var(--well-shadow); }
+.w-row input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 999px; background: var(--lens); box-shadow: var(--lens-shadow); border: 0; transition: transform var(--fast) var(--ease); }
+.w-row input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 999px; background: var(--lens); box-shadow: var(--lens-shadow); border: 0; }
+.w-row input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.12); }
+.w-row input[type="range"]:focus-visible { outline: none; box-shadow: var(--well-shadow), 0 0 0 3px var(--accent-line); }
+.w-reset { justify-self: start; }
+.override .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); }
+.override select { height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--well); font-size: var(--fs-sm); }

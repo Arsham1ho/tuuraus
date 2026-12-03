@@ -1,12 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { nextFreeSlots } from "../domain/reschedule.js";
 import { WEIGHTS } from "../domain/rules.js";
-import { rankSubstitutes, type Candidate, type Reason } from "../domain/substitutes.js";
+import { rankSubstitutes, type Candidate, type Reason, type RejectReason } from "../domain/substitutes.js";
 import type { Visit, Weights, World } from "../domain/types.js";
 import { useT } from "../i18n.js";
 import type { Action } from "../state/store.js";
 import { Avatar } from "./Avatar.js";
-import { Icon } from "./Icon.js";
+import { Icon, type IconName } from "./Icon.js";
 import { MiniMap } from "./MiniMap.js";
 import type { Preview } from "./Timeline.js";
 
@@ -30,7 +30,7 @@ function ReasonChip({ r, tone }: { r: Reason; tone: string }) {
   switch (r.code) {
     case "knows": return <li className={cls}>{t.chipKnows(r.n)}</li>;
     case "newHome": return <li className={cls}>{t.chipNew}</li>;
-    case "drive": return <><li className={cls}>{t.chipDrive(t.hrs(r.km), r.min)}</li><li className={cls}>{t.eur(r.eur)}</li></>;
+    case "drive": return <><li className={cls}>{t.chipDrive(t.hrs(r.km), r.min)}</li><li className={cls} title={t.costNote}>{t.eur(r.eur)}</li></>;
     case "startSame": return <li className={cls}>{t.chipStart(t.time(r.time))}</li>;
     case "startSlide":
     case "startConfirm": return <li className={cls}>{t.chipShift(t.time(r.time), `${r.shift > 0 ? "+" : ""}${r.shift}`)}</li>;
@@ -42,6 +42,8 @@ function ReasonChip({ r, tone }: { r: Reason; tone: string }) {
     case "key": return <li className={cls}>{t.chipKey}</li>;
   }
 }
+
+const REJECT_ICON: Record<RejectReason["code"], IconName> = { absent: "thermo", noTime: "clock", skill: "wrench", allergy: "alertCircle", hoursFull: "calendar" };
 
 /** Sliders for the four soft scores. Related weights move together so one slider means one idea. */
 function WeightsEditor({ weights, onChange }: { weights: Weights; onChange: (w: Weights) => void }) {
@@ -58,12 +60,12 @@ function WeightsEditor({ weights, onChange }: { weights: Weights; onChange: (w: 
       <p className="hint">{t.scoreIntro}</p>
       {rows.map((r) => (
         <label key={r.key} className="w-row">
-          <span className="w-label">{r.label}<span className="muted">{t.upTo(r.shown)}</span></span>
-          <input type="range" min={0} max={r.max} step={5} value={r.value} onChange={(e) => onChange(r.set(Number(e.target.value)))} />
+          <span className="w-label">{r.label}<b className="w-val">{t.upTo(r.shown)}</b></span>
+          <input type="range" min={0} max={r.max} step={5} value={r.value} style={{ "--p": `${(r.value / r.max) * 100}%` } as CSSProperties}
+            onChange={(e) => onChange(r.set(Number(e.target.value)))} />
         </label>
       ))}
-      <p className="hint">{t.costNote}</p>
-      <button type="button" className="link" disabled={isDefault} onClick={() => onChange(WEIGHTS)}>{t.resetWeights}</button>
+      <button type="button" className="btn secondary sm w-reset" disabled={isDefault} onClick={() => onChange(WEIGHTS)}><Icon name="reset" size={14} />{t.resetWeights}</button>
     </div>
   );
 }
@@ -243,7 +245,13 @@ export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onS
               <section>
                 <h4>{t.whyNot} ({ranking.rejected.length})</h4>
                 <ul className="rejected">
-                  {ranking.rejected.map((r) => <li key={r.cleaner.id}><b>{r.cleaner.name}</b><span className="muted">{t.reject(r.reason)}</span></li>)}
+                  {[...ranking.rejected].sort((a, b) => a.reason.code.localeCompare(b.reason.code)).map((r) => (
+                    <li key={r.cleaner.id}>
+                      <Avatar name={r.cleaner.name} size={28} muted photo={r.cleaner.photo} />
+                      <b>{r.cleaner.name}</b>
+                      <span className={`chip rj-${r.reason.code}`} title={t.reject(r.reason)}><Icon name={REJECT_ICON[r.reason.code]} size={13} />{t.rejectShort(r.reason)}</span>
+                    </li>
+                  ))}
                 </ul>
               </section>
             )}

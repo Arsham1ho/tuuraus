@@ -1,3 +1,11 @@
+<p align="center">
+  <a href="https://tuuraus.vercel.app"><img src="docs/readme/hero.svg" alt="Tuuraus: kun siivooja sairastuu, tekoäly lukee viestin, paras tuuraaja perusteluineen ja asiakas vahvistaa linkistä" width="100%" /></a>
+</p>
+<p align="center">
+  <a href="https://tuuraus.vercel.app"><img src="docs/readme/btn-demo.svg" alt="Avaa demo" height="44" /></a>
+  <a href="public/openapi.yaml"><img src="docs/readme/btn-api.svg" alt="API-kuvaus (OpenAPI)" height="44" /></a>
+</p>
+
 <img src="public/icon-192.png" width="72" alt="Tuuraus" />
 
 # Tuuraus – tuuraajan haku, kun siivooja sairastuu
@@ -14,6 +22,10 @@ Selaimessa toimiva minidemo siivousyrityksen päivittäiseen työnjohtoon. Tehty
   <img src="docs/integrations.png" width="70%" alt="Integraatiot: saapunut tekstiviesti, autopilotin tulos ja ERP:hen toimitetut tapahtumat" />
   <img src="docs/customer.png" width="26%" alt="Asiakkaan vahvistussivu puhelimella" />
 </p>
+
+<img src="docs/readme/features.svg" alt="Ominaisuudet: tekoäly lukee viestin, paras tuuraaja perusteluineen, asiakas vahvistaa linkistä, ERP-outbox, laatutakuu 24 h, kaikki kumottavissa" width="100%" />
+
+<img src="docs/readme/checks.svg" alt="Laatu: 70 yksikkötestiä, 17 selaintestiä, tekoälyn arviointi 20/20, CI ja Lighthouse" width="100%" />
 
 ## Näin kokeilet (2 min)
 
@@ -76,6 +88,8 @@ Säännöt eivät tunnistaneet esimerkiksi viestejä "Vatsa sekaisin koko yön, 
 API on kuvattu OpenAPI-muodossa: [`public/openapi.yaml`](public/openapi.yaml) (demossa `/openapi.yaml`).
 
 ## Käynnistys
+
+<img src="docs/readme/quickstart.svg" alt="Käynnistys: git clone, npm install, npm run dev:api, npm run check" width="100%" />
 
 ```bash
 npm install
@@ -200,10 +214,13 @@ Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän saira
 - Poissaolojen kirjaus pidemmälle etukäteen kalenterista (nyt tästä päivästä enintään työviikko).
 - Painojen tallennus yrityksen asetuksiksi (nyt ne tallentuvat istuntokohtaisesti).
 
+<img src="docs/readme/languages.svg" alt="Kielet: TypeScript, CSS, HTML, JavaScript" width="100%" />
+
 ## Kuvat ja kuvakkeet
 
 - Siivoojien kuvat: [randomuser.me](https://randomuser.me), mock-up-käyttöön tarkoitettuja kuvia. Nimet ja tiedot on keksitty.
 - Kuvakkeet: [Phosphor Icons](https://phosphoricons.com) (MIT).
+- README-kortit: [PrettyGit](https://prettygit.com), Blueprint-teema.
 
 ## Rakenne
 
