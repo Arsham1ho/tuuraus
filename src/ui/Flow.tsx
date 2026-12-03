@@ -83,6 +83,7 @@ export function StepPanel(p: PanelProps) {
       <div className="panel flow-step">
         <header className="p-head">
                     <h2>{flow.auto ? t.s2AutoTitle(aff.length - open.length, aff.length) : open.length ? t.s2Title(open.length) : t.s2AllDone}</h2>
+          {flow.auto && state.inbox[0]?.by === "ai" && <span className="chip in-by ai" title={t.readBy.ai}>AI · {Math.round((state.inbox[0].confidence ?? 0) * 100)} %</span>}
         </header>
         <ul className="aff">
           {aff.map((v) => {

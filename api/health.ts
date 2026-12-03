@@ -7,5 +7,5 @@ export default async function handler(_req: VercelRequest, res: VercelResponse) 
   let database = false;
   if (db) { try { await db.query("select 1"); database = true; } catch { database = false; } }
   res.setHeader("Cache-Control", "no-store");
-  res.status(200).json({ ok: true, database });
+  res.status(200).json({ ok: true, database, ai: Boolean(process.env.GEMINI_API_KEY) });
 }

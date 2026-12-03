@@ -101,7 +101,10 @@ export function Integrations({ state, erpConn, setErpConn, busy, onRetry }: {
                       <time>{m.at}</time>
                     </div>
                     <p className="bubble">{m.text}</p>
-                    <span className={`chip in-${r.k}`}>{r.k === "sick" ? t.inResult.sick(r.assigned, r.opened) : t.inResult[r.k]}</span>
+                    <div className="in-tags">
+                      <span className={`chip in-${r.k}`}>{r.k === "sick" ? t.inResult.sick(r.assigned, r.opened) : t.inResult[r.k]}</span>
+                      {m.by && <span className={`chip in-by ${m.by}`} title={t.readBy[m.by]}>{m.by === "ai" ? `AI · ${Math.round((m.confidence ?? 0) * 100)} %` : t.readByShort}</span>}
+                    </div>
                   </li>
                 );
               })}

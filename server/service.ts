@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { readSms } from "./ai.js";
 import { deliverEvents } from "../src/integrations/erp.js";
 import { FakeGateway, sendWithRetry, type Connection } from "../src/integrations/sms.js";
 import { linkAction, linkView, parseAnswer, withLinks, type LinkView } from "../src/state/links.js";
@@ -151,7 +152,9 @@ const PHONE = /^\+?[\d\s-]{6,20}$/;
 export async function receiveSms(database: Database, sid: string, from: unknown, text: unknown, key?: string): Promise<State> {
   if (typeof from !== "string" || !PHONE.test(from)) throw new BadRequest("bad from");
   if (typeof text !== "string" || !text.trim() || text.length > 320) throw new BadRequest("bad text");
-  return runCommand(database, sid, { type: "inboundSms", from, text }, key);
+  // The AI model reads the text before the command runs; the reducer only gets its structured answer.
+  const reading = await readSms(text, { apiKey: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL });
+  return runCommand(database, sid, { type: "inboundSms", from, text, reading }, key);
 }
 
 /**

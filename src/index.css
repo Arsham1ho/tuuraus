@@ -1089,3 +1089,6 @@ body::before {
   .intro-foot { margin-top: auto; padding-top: var(--s6); }
   .intro-top { margin-top: auto; }
 }
+.in-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip.in-by { background: var(--well); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.chip.in-by.ai { background: var(--ink); color: var(--paper); }

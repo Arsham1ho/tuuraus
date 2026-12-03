@@ -7,7 +7,7 @@ import { evaluate, rankSubstitutes } from "../domain/substitutes.js";
 import { inRange, nextWorkingDay } from "../domain/time.js";
 import { AREAS, type Area, type Feedback, type Visit, type Weights, type World } from "../domain/types.js";
 import type { ErrorEvent, LogEvent, MessageData } from "../i18n.js";
-import { normalizePhone, parseSickText } from "../integrations/inbound.js";
+import { normalizePhone, readByRules, type SmsReading } from "../integrations/inbound.js";
 import { diffEvents, OUTBOX_LIMIT, type OutboxEvent } from "../integrations/outbox.js";
 
 export type { OutboxEvent };
@@ -32,6 +32,9 @@ export interface InboundSms {
   from: string;
   text: string;
   cleanerId: string | null;
+  /** Who read the text: the AI model (with its confidence) or the rules. */
+  by?: SmsReading["by"];
+  confidence?: number;
   result:
     | { k: "sick"; days: number; opened: number; assigned: number; left: number }
     | { k: "unclear" }
@@ -84,7 +87,8 @@ export type Action =
   | { type: "customerFeedback"; visitId: string; rating: number; missed: Area[]; comment?: string; at: number }
   | { type: "setWeights"; weights: Weights }
   | { type: "msgUpdate"; id: string; status: Message["status"]; attempts: number; ev?: LogEvent }
-  | { type: "inboundSms"; from: string; text: string }
+  /** reading: set by the server after the AI model has read the text; without it the rules read it. */
+  | { type: "inboundSms"; from: string; text: string; reading?: SmsReading }
   | { type: "outboxUpdate"; id: number; status: OutboxEvent["status"]; attempts: number; error?: string; ev?: LogEvent }
   | { type: "outboxRetry" }
   | { type: "setDate"; date: string }
@@ -349,10 +353,11 @@ function apply(s: State, a: Action): State {
       // Autopilot: a clear sick report from a known number is handled end to end; anything else is left for a person.
       const id = (s.inbox[0]?.id ?? 0) + 1;
       const c = w.cleaners.find((x) => normalizePhone(x.phone) === normalizePhone(a.from));
+      const reading = a.reading ?? readByRules(a.text);
       const received = (result: InboundSms["result"]): InboundSms[] =>
-        [{ id, at: now(), from: a.from, text: a.text.slice(0, 320), cleanerId: c?.id ?? null, result }, ...s.inbox].slice(0, 50);
+        [{ id, at: now(), from: a.from, text: a.text.slice(0, 320), cleanerId: c?.id ?? null, by: reading.by, confidence: reading.confidence, result }, ...s.inbox].slice(0, 50);
       if (!c) return { ...s, inbox: received({ k: "unknownSender" }), log: addLog(s, { k: "inUnknown", from: a.from }) };
-      const report = parseSickText(a.text);
+      const report = reading.sick ? { days: reading.days } : null;
       if (!report) return { ...s, inbox: received({ k: "unclear" }), log: addLog(s, { k: "inUnclear", cleaner: c.name }) };
 
       const from = DEMO_TODAY;

@@ -22,3 +22,20 @@ export function parseSickText(text: string): SickReport | null {
 
 /** Phone numbers are compared without spaces or a leading 00. */
 export const normalizePhone = (p: string) => p.replace(/[\s-]/g, "").replace(/^00/, "+");
+
+/**
+ * How a text was read. On the server an AI model reads it first (see server/ai.ts);
+ * the rules above are the fallback and the browser-only mode.
+ */
+export interface SmsReading {
+  by: "ai" | "rules";
+  sick: boolean;
+  days: SickReport["days"];
+  /** The model's own confidence, 0–1 (AI only). */
+  confidence?: number;
+}
+
+export function readByRules(text: string): SmsReading {
+  const r = parseSickText(text);
+  return r ? { by: "rules", sick: true, days: r.days } : { by: "rules", sick: false, days: 1 };
+}
