@@ -113,6 +113,7 @@ test("sending retries on a flaky line, the cost shows, and the day report downlo
   await page.getByRole("button", { name: "Valitse tuuraajaksi" }).first().click();
   await page.getByRole("button", { name: /^Vaihe 4/ }).click();
 
+  await page.locator(".conn-test summary").click();
   await page.locator("#conn").selectOption("flaky");
   const msg = page.locator(".flow-msgs .msgs li").first();
   await page.locator(".flow-msgs").getByRole("button", { name: /Lähetä viesti/ }).click();
@@ -146,9 +147,8 @@ test("five-step flow from absence to summary, with preview and undo", async ({ p
   await page.getByRole("button", { name: "Valitse tuuraajaksi" }).first().click();
   await expect(page.getByText("Käynti 3/3")).toBeVisible();
   await page.getByRole("button", { name: "Ehdota tätä aikaa" }).first().click();
-  await expect(page.getByRole("heading", { name: "Kaikki käynnit on hoidettu" })).toBeVisible();
-  // 4 messages
-  await page.locator(".flow-nav").getByRole("button", { name: "Jatka" }).click();
+  // solving the last visit moves straight on to 4 messages
+  await expect(page.getByRole("heading", { name: "Kerro asiakkaille" })).toBeVisible();
   await page.locator(".flow-msgs").getByRole("button", { name: /Lähetä kaikki/ }).click();
   await expect(page.getByRole("heading", { name: "Kaikki viestit on lähetetty." })).toBeVisible({ timeout: 10000 });
   // 5 summary

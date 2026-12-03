@@ -5,7 +5,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 test("first visit shows the intro, the logo brings it back", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /Siivooja sairastui/ })).toBeVisible();
-  await expect(page.getByText("Tämä demo").first()).toBeVisible();
+  await expect(page.getByText("2/3 hoidettu")).toBeVisible();
   await page.getByRole("button", { name: "Aloita aamu" }).first().click();
   await expect(page.getByRole("button", { name: "Vastaanota viesti" })).toBeVisible();
   await page.reload();

@@ -17,9 +17,9 @@ Selaimessa toimiva minidemo siivousyrityksen päivittäiseen työnjohtoon. Tehty
 
 ## Näin kokeilet (2 min)
 
-Ensimmäinen käynti alkaa esittelystä: asiakkaan matka tilauksesta laskuun, mihin kohtaan Tuuraus osuu ja mitä se tekee toisin kuin puhelin ja paperi. Logosta pääsee takaisin esittelyyn.
+Ensimmäinen käynti alkaa yhden näytön esittelystä: siivoojan tekstiviesti ja autopilotin oikea tulos samasta esimerkkidatasta. Logosta pääsee takaisin esittelyyn.
 
-<img src="docs/intro.png" width="70%" alt="Esittely: siivoojan tekstiviesti, asiakkaan matka seitsemässä vaiheessa ja vertailu" />
+<img src="docs/intro.png" width="70%" alt="Esittely: siivoojan tekstiviesti ja autopilotin tulos kolmelle käynnille" />
 
 Sovellus ohjaa viiden vaiheen läpi:
 
@@ -163,7 +163,7 @@ Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän saira
 
 ## Testaus
 
-- **64 yksikkötestiä (Vitest)**, joista 15 palvelimelle Postgres-tietokantaa vasten, 10 autopilotille, outboxille ja asiakaslinkeille (myös asiakkaan sairastapaus, laatukysely, korjauskäynti ja 24 h raja) (myös epäselvä viesti, tuntematon numero, ERP poikki ja uudelleenyritys, vastaus vain kerran) ja 6 reunatapauksille (esim. jo hoidetun käynnin uudelleenvaraus, päällekkäinen poissaolo), säännöille, automaattiselle täytölle, painoille, kustannuksille, raportille, viestipalvelun uudelleenyrityksille ja käännöksille: poissa oleva ei saa ehdotusta, allergia estää, ikkunanpesu vain koulutetuille, ajomatka huomioidaan, viikkotunnit eivät ylity, ei päällekkäisyyksiä, kodin tunteva sijoittuu korkeammalle, 30 min raja, uusi aika ei osu viikonloppuun, pyhäpäivään tai klo 8–18 ulkopuolelle.
+- **65 yksikkötestiä (Vitest)**, joista 15 palvelimelle Postgres-tietokantaa vasten, 10 autopilotille, outboxille ja asiakaslinkeille (myös asiakkaan sairastapaus, laatukysely, korjauskäynti ja 24 h raja) (myös epäselvä viesti, tuntematon numero, ERP poikki ja uudelleenyritys, vastaus vain kerran) ja 6 reunatapauksille (esim. jo hoidetun käynnin uudelleenvaraus, päällekkäinen poissaolo), säännöille, automaattiselle täytölle, painoille, kustannuksille, raportille, viestipalvelun uudelleenyrityksille ja käännöksille: poissa oleva ei saa ehdotusta, allergia estää, ikkunanpesu vain koulutetuille, ajomatka huomioidaan, viikkotunnit eivät ylity, ei päällekkäisyyksiä, kodin tunteva sijoittuu korkeammalle, 30 min raja, uusi aika ei osu viikonloppuun, pyhäpäivään tai klo 8–18 ulkopuolelle.
 - **17 selaintestiä (Playwright)**, joista 4 oikeaa API:a vasten (myös hidas ensimmäinen lataus ja asiakas, jolla ei ole istuntoa): esittely, autopilotti tekstiviestistä asiakkaan vahvistukseen, asiakkaan sairastapaus ja laatukysely korjauskäynteineen, ERP poikki ja uudelleenyritys, koko viisivaiheinen työnkulku esikatseluineen ja kumoamisineen, koko työnkulku kaikkine poikkeuksineen, automaattinen täyttö ja asiakkaan vastaus, painojen säätö, viestien lähetys epävakaalla yhteydellä, raportin lataus, tilan säilyminen ja palautus sekä kielen vaihto.
 - **Käsin:** puhelimen ja tietokoneen näytöllä, näppäimistöllä, sivun päivitys.
 - Käytin tekoälytyökalua (Claude Code) koodin kirjoittamisen apuna. Määrittelin säännöt itse, luin koodin ja varmistin toiminnan testeillä sekä käymällä jokaisen näkymän läpi.
@@ -177,6 +177,11 @@ Säännöllisessä kotisiivouksessa asiakkaalla on vakiosiivooja. Kun hän saira
 - Outboxin toimitus jonolla tai ajastetulla työllä ja tapahtumien muunnos ERP:n omaan rajapintaan (nyt simuloitu ERP).
 - Poissaolojen kirjaus pidemmälle etukäteen kalenterista (nyt tästä päivästä enintään työviikko).
 - Painojen tallennus yrityksen asetuksiksi (nyt ne tallentuvat istuntokohtaisesti).
+
+## Kuvat ja kuvakkeet
+
+- Siivoojien kuvat: [randomuser.me](https://randomuser.me), mock-up-käyttöön tarkoitettuja kuvia. Nimet ja tiedot on keksitty.
+- Kuvakkeet: [Phosphor Icons](https://phosphoricons.com) (MIT).
 
 ## Rakenne
 

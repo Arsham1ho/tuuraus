@@ -213,7 +213,7 @@ export function VisitPanel({ world, weights, visit, dispatch, onOpenCleaner, onS
                   <button type="button" role="radio" aria-checked={on} className="cand-opt" onClick={() => setSlotIdx(i)}>
                     <span className="radio" aria-hidden="true" />
                     <Avatar name={s.cleanerName} size={36} />
-                    <span className="cand-name">{t.date(s.date)} {t.at} {t.time(s.start)}</span>
+                    <span className="cand-name slot-time">{t.date(s.date)} {t.at} {t.time(s.start)}</span>
                     <span className="score">{s.cleanerName.split(" ")[0]}{s.isRegular ? ` · ${t.isRegular}` : ""}</span>
                   </button>
                 </li>

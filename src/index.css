@@ -1001,61 +1001,91 @@ footer { color: var(--muted); font-size: var(--fs-xs); text-align: center; paddi
 .board-to.you { justify-self: start; gap: 6px; padding: 5px 12px; border-radius: 999px; background: var(--bad-soft); box-shadow: inset 0 0 0 1px var(--bad-line); color: var(--bad); }
 .board-rows li.open { background: var(--bad-soft); }
 
-.sec-label { font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 700; letter-spacing: -0.02em; margin-bottom: var(--s5); }
 
-/* the journey: one line, seven stops, the last three are the demo */
-.journey { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.journey::before { content: ""; position: absolute; left: calc(100% / 14); right: calc(100% / 14); top: 25px; height: 2px; border-radius: 2px; background: var(--line-strong); }
-.journey::after { content: ""; position: absolute; left: calc(100% / 14 * 9); right: calc(100% / 14); top: 25px; height: 2px; border-radius: 2px; background: var(--accent); }
-.journey li { position: relative; display: grid; justify-items: center; gap: 10px; text-align: center; }
-.j-dot { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 999px; background: var(--lens); box-shadow: var(--lens-shadow); color: var(--muted); position: relative; z-index: 1; }
-.journey li.here .j-dot { background: var(--accent); color: var(--paper); box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.2); }
-.j-label { font-size: var(--fs-sm); font-weight: 550; color: var(--muted); }
-.journey li.here .j-label { color: var(--ink); font-weight: 650; }
-.journey-here { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: var(--s4); }
-.journey-here span { grid-column: 5 / 8; justify-self: center; padding: 4px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: var(--fs-xs); font-weight: 650; }
 
 /* before and now */
-.compare { padding: var(--s6) var(--s6) var(--s4); border-radius: var(--r-lg); }
-.compare ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
-.compare li { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: var(--s3); row-gap: 2px; padding: var(--s4) 0; border-top: 1px solid var(--line); align-items: center; }
-.compare li:nth-child(-n + 2) { border-top: 0; }
-.cmp-icon { grid-row: 1 / 3; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; background: var(--accent-soft); color: var(--accent); }
-.compare s { font-size: var(--fs-sm); color: var(--muted); text-decoration-color: var(--bad-line); }
-.compare b { font-size: 1.0625rem; font-weight: 700; letter-spacing: -0.015em; }
 
-/* try it: the one dark band */
-.try { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s6) 48px; align-items: center; padding: 40px; border-radius: 28px; color: #fff;
-  background: radial-gradient(70% 140% at 0% 0%, rgba(255, 255, 255, 0.12), transparent 60%), #0b0b0f; }
-.try-head h3 { font-family: var(--font-display); font-size: 1.875rem; font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; }
-.try-head p { color: rgba(255, 255, 255, 0.65); margin-top: 6px; }
-.try ol { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s3); }
-.try li { display: grid; gap: 12px; padding: var(--s4); border-radius: 18px; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.08); font-size: var(--fs-sm); font-weight: 600; }
-.try li .icon { color: var(--highlight); }
-.try-n { font-size: var(--fs-xs); font-weight: 700; color: rgba(255, 255, 255, 0.5); font-variant-numeric: tabular-nums; }
-.btn.inverse { grid-row: 1; grid-column: 2; height: 50px; padding: 0 24px; font-size: var(--fs-base); background: #fff; color: #0b0b0f; box-shadow: 0 10px 30px -10px rgba(255, 255, 255, 0.35); }
-.btn.inverse:hover { background: #f2f2f5; }
 .intro-foot { font-size: var(--fs-xs); color: var(--muted); }
 
 @media (max-width: 1100px) {
   .intro-top { grid-template-columns: minmax(0, 1fr); gap: 48px; }
   .board { max-width: 540px; }
-  .try ol { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
   .intro { gap: 64px; padding-top: var(--s6); }
-  .journey { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
-  .journey::before { left: 25px; right: auto; top: 26px; bottom: 26px; width: 2px; height: auto; }
-  .journey::after { left: 25px; right: auto; top: calc(100% / 7 * 4 + 8px); bottom: 26px; width: 2px; height: auto; }
-  .journey li { grid-template-columns: 52px minmax(0, 1fr); justify-items: start; align-items: center; text-align: left; gap: var(--s3); }
-  .journey-here { display: none; }
-  .compare { padding: var(--s5) var(--s4) var(--s2); }
-  .compare ul { grid-template-columns: minmax(0, 1fr); }
-  .compare li:nth-child(2) { border-top: 1px solid var(--line); }
-  .try { grid-template-columns: minmax(0, 1fr); padding: var(--s6) var(--s5); }
-  .try ol { grid-template-columns: minmax(0, 1fr); grid-row: auto; }
-  .try li { grid-template-columns: 18px 20px minmax(0, 1fr); align-items: center; padding: var(--s3) var(--s4); }
-  .btn.inverse { grid-row: auto; grid-column: 1; width: 100%; }
   .intro-cta .btn { flex: 1; }
   .board-rows li { grid-template-columns: 40px minmax(0, 1fr) 14px minmax(0, 1.1fr); gap: var(--s2); padding: 10px var(--s2); }
+}
+
+/* ==========================================================================
+   Liquid glass: a lit rim (gradient border), a top sheen, a soft inner glow
+   and a quiet colour field behind it, so the blur has something to bend.
+   ========================================================================== */
+:root {
+  --field-a: rgba(150, 185, 235, 0.42);
+  --field-b: rgba(240, 208, 184, 0.34);
+  --field-c: rgba(160, 212, 198, 0.28);
+  --paper-base: #eceef2;
+  --glass-blur: blur(30px) saturate(190%) brightness(1.04);
+  --glass-fill: linear-gradient(140deg, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.3) 100%);
+  --glass-fill-strong: linear-gradient(140deg, rgba(255, 255, 255, 0.76) 0%, rgba(255, 255, 255, 0.5) 100%);
+  --glass-rim: linear-gradient(155deg, #fff 0%, rgba(255, 255, 255, 0.5) 28%, rgba(255, 255, 255, 0.08) 58%, rgba(255, 255, 255, 0.75) 100%);
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 26%);
+  --glass-inner: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -14px 28px -22px rgba(255, 255, 255, 0.9);
+  --glass-drop: 0 0 0 0.5px rgba(20, 30, 60, 0.08), 0 1px 2px rgba(20, 30, 60, 0.05), 0 14px 34px -14px rgba(20, 30, 60, 0.2), 0 44px 90px -44px rgba(20, 30, 60, 0.26);
+}
+:root[data-theme="dark"] {
+  --field-a: rgba(70, 100, 170, 0.22);
+  --field-b: rgba(150, 100, 80, 0.12);
+  --field-c: rgba(60, 130, 120, 0.12);
+  --paper-base: #0c0c0d;
+  --glass-rim: linear-gradient(155deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.08) 30%, rgba(255, 255, 255, 0.02) 60%, rgba(255, 255, 255, 0.14) 100%);
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0) 26%);
+  --glass-inner: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+body::before {
+  background:
+    radial-gradient(60vw 55vh at 8% -5%, var(--field-a), transparent 70%),
+    radial-gradient(48vw 50vh at 100% 35%, var(--field-b), transparent 70%),
+    radial-gradient(60vw 50vh at 45% 115%, var(--field-c), transparent 70%),
+    var(--paper-base);
+}
+.glass, .top.glass {
+  border: 1px solid transparent;
+  background:
+    var(--glass-sheen) padding-box,
+    var(--glass-fill) padding-box,
+    var(--glass-rim) border-box;
+  box-shadow: var(--glass-inner), var(--glass-drop);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+.top.glass, .menu-pop.glass { background: var(--glass-sheen) padding-box, var(--glass-fill-strong) padding-box, var(--glass-rim) border-box; }
+.btn.secondary { background: var(--glass-sheen) padding-box, var(--btn-glass) padding-box, var(--glass-rim) border-box; border-color: transparent; }
+.btn.secondary:hover { background: var(--glass-sheen) padding-box, var(--btn-glass-hover) padding-box, var(--glass-rim) border-box; }
+/* duotone icons: the tinted body follows the text colour */
+.icon { vertical-align: middle; }
+.send-all { width: 100%; height: 48px; margin-bottom: var(--s4); }
+.conn-test { margin-top: var(--s4); }
+.conn-test .conn { padding-top: var(--s2); }
+.slot-time { white-space: nowrap; }
+/* timeline: full names fit; only services that differ from regular home cleaning carry an icon */
+@media (min-width: 961px) { .tl-row { grid-template-columns: 204px 1fr; } }
+.s-kotisiivous .b-svc { display: none; }
+@container (max-width: 92px) { .s-ikkunanpesu .b-svc, .s-muuttosiivous .b-svc { display: grid; width: 18px; height: 18px; } }
+.sms-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.sms-chips .chip-btn { justify-content: center; white-space: nowrap; padding: 6px 8px; }
+.sms-chips .icon { display: none; }
+@container (max-width: 110px) { .b-top:has(.b-badge) .b-svc { display: none !important; } }
+/* step 1 sender: one row of faces, the chosen one lifted with a ring; names live in the phone card */
+.senders { display: flex; justify-content: space-between; gap: 4px; grid-template-columns: none; padding: 2px; }
+.sender { padding: 3px; border-radius: 999px; opacity: 0.55; filter: saturate(0.7); transition: opacity var(--fast) var(--ease), transform var(--fast) var(--ease), filter var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
+.sender:hover { background: none; opacity: 0.9; filter: none; transform: translateY(-1px); }
+.sender[aria-checked="true"] { opacity: 1; filter: none; background: var(--solid); box-shadow: 0 0 0 2px var(--ink), 0 6px 14px -6px rgba(20, 30, 60, 0.4); }
+.chip-btn.on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+/* one-screen intro: hero centred in the viewport, footnote at the bottom */
+@media (min-width: 761px) {
+  .intro { min-height: calc(100dvh - 110px); justify-content: center; gap: 0; padding: 0; }
+  .intro-foot { margin-top: auto; padding-top: var(--s6); }
+  .intro-top { margin-top: auto; }
 }

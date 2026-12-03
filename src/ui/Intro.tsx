@@ -3,7 +3,7 @@ import { DEMO_TODAY } from "../data/seed.js";
 import { useT } from "../i18n.js";
 import { initialState, reducer } from "../state/reducer.js";
 import { Avatar } from "./Avatar.js";
-import { Icon, type IconName } from "./Icon.js";
+import { Icon } from "./Icon.js";
 
 /**
  * The first screen. Little text, real product moments: the hero runs the actual
@@ -21,27 +21,6 @@ const COPY = {
     autoDone: (a: number, n: number) => `${a}/${n} hoidettu`,
     toYou: "Sinulle",
     confirm: "vahvistus",
-    journeyH: "Asiakkaan matka",
-    journey: ["Hinta-arvio", "Arviokäynti", "Vakiosiivooja", "Käynnit", "Sairastuminen", "Tuuraus", "Laatutakuu"],
-    here: "Tämä demo",
-    betterH: "Ennen ja nyt",
-    better: [
-      ["sms", "Puhelu ja kirjaus käsin", "Tekstiviesti kirjautuu itse"],
-      ["users", "Soitellaan, kuka ehtii", "Paras tuuraaja perusteluineen"],
-      ["link", "Soitto toimistoaikana", "Asiakas vahvistaa linkistä"],
-      ["thermo", "Asiakas sairas: soitto", "Siirto linkistä, uusi aika heti"],
-      ["star", "Reklamaatio puhelimessa", "Puute varaa korjauskäynnin"],
-      ["db", "Kirjaus toiseen järjestelmään", "Muutos ERP:hen itsestään"],
-    ] as [IconName, string, string][],
-    tryH: "Kokeile viidessä minuutissa",
-    tryRole: "Olet työvuorosuunnittelija.",
-    tryList: [
-      ["sms", "Vastaanota viesti"],
-      ["users", "Ratkaise loput"],
-      ["link", "Avaa asiakkaan linkki"],
-      ["star", "Lähetä laatukysely"],
-      ["db", "Katso integraatiot"],
-    ] as [IconName, string][],
     footnote: "Kuvitteellinen yritys, keksityt nimet. Ei yhteyttä oikeisiin järjestelmiin.",
   },
   en: {
@@ -53,32 +32,9 @@ const COPY = {
     autoDone: (a: number, n: number) => `${a}/${n} handled`,
     toYou: "For you",
     confirm: "confirm",
-    journeyH: "The customer's journey",
-    journey: ["Estimate", "Assessment", "Regular cleaner", "Visits", "Sick day", "Substitute", "Guarantee"],
-    here: "This demo",
-    betterH: "Before and now",
-    better: [
-      ["sms", "A call, typed in by hand", "The text logs itself"],
-      ["users", "Call around for whoever is free", "The best substitute, with reasons"],
-      ["link", "A call in office hours", "The customer confirms from a link"],
-      ["thermo", "Customer ill: a phone call", "Moved from the link, new time at once"],
-      ["star", "Complaints by phone", "A shortcoming books a fix visit"],
-      ["db", "Typed into a second system", "Every change reaches the ERP"],
-    ] as [IconName, string, string][],
-    tryH: "Try it in five minutes",
-    tryRole: "You are the shift planner.",
-    tryList: [
-      ["sms", "Receive the text"],
-      ["users", "Solve the rest"],
-      ["link", "Open the customer link"],
-      ["star", "Send the survey"],
-      ["db", "See the integrations"],
-    ] as [IconName, string][],
     footnote: "Fictional company, made-up names. Not connected to any real system.",
   },
 } as const;
-
-const JOURNEY_ICONS: IconName[] = ["calc", "home", "user", "calendar", "thermo", "users", "star"];
 
 export function Intro({ onStart }: { onStart: () => void }) {
   const t = useT();
@@ -124,7 +80,7 @@ export function Intro({ onStart }: { onStart: () => void }) {
             </div>
           </div>
           <div className="board-auto">
-            <span><Icon name="bolt" size={14} />{c.auto}</span>
+            <span>{c.auto}</span>
             <b>{c.autoDone(done, morning.length)}</b>
           </div>
           <ol className="board-rows">
@@ -142,45 +98,6 @@ export function Intro({ onStart }: { onStart: () => void }) {
             ))}
           </ol>
         </figure>
-      </section>
-
-      <section className="journey-sec" aria-labelledby="j-h">
-        <h3 id="j-h" className="sec-label">{c.journeyH}</h3>
-        <ol className="journey">
-          {c.journey.map((label, i) => (
-            <li key={label} className={i >= 4 ? "here" : undefined}>
-              <span className="j-dot"><Icon name={JOURNEY_ICONS[i]} size={18} /></span>
-              <span className="j-label">{label}</span>
-            </li>
-          ))}
-        </ol>
-        <p className="journey-here"><span>{c.here}</span></p>
-      </section>
-
-      <section className="compare glass" aria-labelledby="b-h">
-        <h3 id="b-h" className="sec-label">{c.betterH}</h3>
-        <ul>
-          {c.better.map(([icon, before, after]) => (
-            <li key={icon}>
-              <span className="cmp-icon"><Icon name={icon} size={20} /></span>
-              <s>{before}</s>
-              <b>{after}</b>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="try" aria-labelledby="t-h">
-        <div className="try-head">
-          <h3 id="t-h">{c.tryH}</h3>
-          <p>{c.tryRole}</p>
-        </div>
-        <ol>
-          {c.tryList.map(([icon, label], i) => (
-            <li key={label}><span className="try-n">{i + 1}</span><Icon name={icon} size={20} /><span>{label}</span></li>
-          ))}
-        </ol>
-        <button type="button" className="btn inverse" onClick={onStart}>{c.start}<Icon name="right" size={16} /></button>
       </section>
 
       <p className="intro-foot">{c.footnote}</p>

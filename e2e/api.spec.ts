@@ -34,6 +34,7 @@ test("messages are sent by the server, with retries", async ({ page }) => {
   await page.getByRole("button", { name: "Käy läpi yksitellen" }).click();
   await page.getByRole("button", { name: "Valitse tuuraajaksi" }).click();
   await page.getByRole("button", { name: /^Vaihe 4/ }).click();
+  await page.locator(".conn-test summary").click();
   await page.locator("#conn").selectOption("flaky");
   await page.locator(".flow-msgs").getByRole("button", { name: /Lähetä viesti/ }).click();
   await expect(page.locator(".flow-msgs .msg").first()).toContainText("Lähetetty", { timeout: 15000 });

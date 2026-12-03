@@ -1,21 +1,26 @@
 import {
-  ArrowLeftRight, ArrowRight, Building2, Calculator, CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight,
-  CircleAlert, CircleCheck, Clock, Code, Database, Grid2x2, House, Link2, MessageSquare, Moon, Package, RotateCcw,
-  SlidersHorizontal, Star, Sun, Thermometer, User, Users, Wrench, X, Zap, type LucideIcon,
-} from "lucide-react";
+  ArrowCounterClockwise, ArrowRight, ArrowsLeftRight, Buildings, CalendarBlank, CalendarCheck, Calculator, CaretLeft,
+  CaretRight, ChatCircleText, Check, CheckCircle, Clock, Code, Database, House, LinkSimple, Moon, Package,
+  SlidersHorizontal, SquaresFour, Star, Sun, Thermometer, User, UsersThree, WarningCircle, Wrench, X, type Icon as PhIcon,
+} from "@phosphor-icons/react";
 
-/** One icon family for the whole app: Lucide (ISC licence), same stroke everywhere. */
+/**
+ * One icon family for the whole app: Phosphor (MIT). Duotone gives each symbol a soft tinted body,
+ * so icons read as objects; small controls (chevrons, check, close) stay bold line icons.
+ */
 const ICONS = {
-  left: ChevronLeft, right: ChevronRight, x: X, check: Check, checkCircle: CircleCheck, alertCircle: CircleAlert,
-  sun: Sun, moon: Moon, reset: RotateCcw, settings: SlidersHorizontal, arrow: ArrowRight, clock: Clock, code: Code,
-  bolt: Zap, sms: MessageSquare, user: User, users: Users, link: Link2, thermo: Thermometer, star: Star, db: Database,
-  calc: Calculator, calendar: CalendarDays, calendarClock: CalendarClock, home: House, building: Building2,
-  window: Grid2x2, box: Package, swap: ArrowLeftRight, wrench: Wrench,
-} satisfies Record<string, LucideIcon>;
+  left: CaretLeft, right: CaretRight, x: X, check: Check, checkCircle: CheckCircle, alertCircle: WarningCircle,
+  sun: Sun, moon: Moon, reset: ArrowCounterClockwise, settings: SlidersHorizontal, arrow: ArrowRight, clock: Clock, code: Code,
+  sms: ChatCircleText, user: User, users: UsersThree, link: LinkSimple, thermo: Thermometer, star: Star, db: Database,
+  calc: Calculator, calendar: CalendarBlank, calendarClock: CalendarCheck, home: House, building: Buildings,
+  window: SquaresFour, box: Package, swap: ArrowsLeftRight, wrench: Wrench,
+} satisfies Record<string, PhIcon>;
+
+const LINE = new Set<string>(["left", "right", "x", "check", "arrow", "swap"]);
 
 export type IconName = keyof typeof ICONS;
 
 export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
   const C = ICONS[name];
-  return <C className="icon" size={size} strokeWidth={size <= 14 ? 2.1 : 1.85} aria-hidden="true" />;
+  return <C className="icon" size={size} weight={LINE.has(name) ? "bold" : "duotone"} aria-hidden="true" />;
 }

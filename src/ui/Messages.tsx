@@ -19,17 +19,18 @@ export function Messages({ messages, conn, setConn, send, emptyText }: Props) {
   if (messages.length === 0) return <p className="muted pad">{emptyText}</p>;
   return (
     <>
-      <div className="msg-bar">
+      {sendable.length > 0 && <button type="button" className="btn primary send-all" onClick={() => sendable.forEach(send)}>{t.sendN(sendable.length)}</button>}
+      <details className="disclosure conn-test">
+        <summary>{t.connection}</summary>
         <div className="conn">
-          <label htmlFor="conn" className="conn-label" title={t.connHint}>{t.connection}</label>
-          <select id="conn" className="conn-select" value={conn} onChange={(e) => setConn(e.target.value as Connection)}>
+          <label htmlFor="conn" className="sr-only">{t.connection}</label>
+          <select id="conn" className="conn-select" value={conn} onChange={(e) => setConn(e.target.value as Connection)} title={t.connHint}>
             <option value="ok">{t.conn.ok}</option>
             <option value="flaky">{t.conn.flaky}</option>
             <option value="down">{t.conn.down}</option>
           </select>
         </div>
-        {sendable.length > 0 && <button type="button" className="btn primary" onClick={() => sendable.forEach(send)}>{t.sendN(sendable.length)}</button>}
-      </div>
+      </details>
 
       <ul className="msgs">
         {messages.map((m) => {

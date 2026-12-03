@@ -32,7 +32,6 @@ export function DayNav({ world, date, view, onPrev, onNext, prevDisabled, onPick
   const loc = locale(t.lang);
   const d = at(date);
   const days = weekDays(date);
-  const month = d.toLocaleDateString(loc, { month: "short" }).replace(".", "");
   const weekday = d.toLocaleDateString(loc, { weekday: "long" });
   const full = d.toLocaleDateString(loc, { day: "numeric", month: "long", year: "numeric" });
   const openOn = (day: string) => world.visits.some((v) => v.date === day && v.status === "avoin");
@@ -40,10 +39,12 @@ export function DayNav({ world, date, view, onPrev, onNext, prevDisabled, onPick
   return (
     <div className="daynav">
       <button type="button" className="btn ghost icon-btn" onClick={onPrev} disabled={prevDisabled} aria-label={t.prevDay}><Icon name="left" size={18} /></button>
-      <div className="cal-tile" aria-hidden="true">
-        <span>{view === "week" ? (t.lang === "fi" ? "VK" : "WK") : month}</span>
-        <b>{view === "week" ? isoWeek(date) : d.getDate()}</b>
-      </div>
+      {view === "week" && (
+        <div className="cal-tile" aria-hidden="true">
+          <span>{t.lang === "fi" ? "VK" : "WK"}</span>
+          <b>{isoWeek(date)}</b>
+        </div>
+      )}
       <h2 className="day">
         {view === "week"
           ? <><span className="day-main">{t.date(days[0])}–{t.date(days[days.length - 1])}</span><span className="day-sub">{d.getFullYear()}</span></>

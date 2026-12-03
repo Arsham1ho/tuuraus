@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isAbsent } from "../domain/substitutes.js";
 import { nextWorkingDay } from "../domain/time.js";
 import type { Visit } from "../domain/types.js";
@@ -62,6 +62,12 @@ export function StepPanel(p: PanelProps) {
   const open = aff.filter((v) => v.status === "avoin");
   const cleaner = world.cleaners.find((c) => c.id === flow.cleanerId);
   const go = (step: Step) => dispatch({ type: "flowGo", step });
+  // Solving the last open visit moves straight on to the messages: no extra "all done" stop.
+  const openBefore = useRef(open.length);
+  useEffect(() => {
+    if (flow.step === 3 && openBefore.current > 0 && open.length === 0 && aff.length > 0) dispatch({ type: "flowGo", step: 4 });
+    openBefore.current = open.length;
+  }, [flow.step, open.length, aff.length, dispatch]);
   const nav = (next: { step: Step; label?: string; primary?: boolean }) => (
     <div className="flow-nav">
       <span />
@@ -76,8 +82,7 @@ export function StepPanel(p: PanelProps) {
     return (
       <div className="panel flow-step">
         <header className="p-head">
-          {flow.auto && <span className="status t-accent">{t.autoBadge}</span>}
-          <h2>{flow.auto ? t.s2AutoTitle(aff.length - open.length, aff.length) : open.length ? t.s2Title(open.length) : t.s2AllDone}</h2>
+                    <h2>{flow.auto ? t.s2AutoTitle(aff.length - open.length, aff.length) : open.length ? t.s2Title(open.length) : t.s2AllDone}</h2>
         </header>
         <ul className="aff">
           {aff.map((v) => {
@@ -85,8 +90,8 @@ export function StepPanel(p: PanelProps) {
             return (
               <li key={v.id}>
                 <button type="button" className="vrow" onClick={() => p.onOpenVisit(v.id)}>
-                  <Avatar name={custName(v)} size={34} home />
-                  <span className="vbody"><b>{custName(v)}</b><span className="muted">{t.time(v.originalStart)} · {t.service(v.service)}{sub && v.status !== "avoin" ? ` · ${sub.name}` : ""}</span></span>
+                  {sub && v.status !== "avoin" ? <Avatar name={sub.name} size={34} /> : <Avatar name={custName(v)} size={34} home />}
+                  <span className="vbody"><b>{custName(v)}</b><span className="muted">{t.time(v.start)} · {t.service(v.service)}{sub && v.status !== "avoin" ? ` · ${sub.name.split(" ")[0]}` : ""}</span></span>
                   <span className={`chip st-${v.status}`}>{t.s5Statuses[v.status]}</span>
                 </button>
               </li>
@@ -205,7 +210,6 @@ export function StepPanel(p: PanelProps) {
       {surveyDue > 0 && (
         <div className="survey-cta">
           <button type="button" className="btn secondary" onClick={() => dispatch({ type: "requestFeedback", at: Date.now() })}>{t.s5Survey(surveyDue)}</button>
-          <p className="hint">{t.s5SurveyHint}</p>
         </div>
       )}
       {state.log.length > 0 && (
@@ -247,7 +251,6 @@ function StepOne({ state, dispatch }: PanelProps) {
           {world.cleaners.map((c) => (
             <button key={c.id} type="button" role="radio" aria-checked={pick === c.id} aria-label={c.name} className="sender" onClick={() => setPick(c.id)}>
               <Avatar name={c.name} size={36} muted={isAbsent(world, c.id, date)} photo={c.photo} />
-              <span>{c.name.split(" ")[0]}</span>
             </button>
           ))}
         </div>
@@ -286,7 +289,6 @@ function StepOne({ state, dispatch }: PanelProps) {
               ))}
             </div>
           </div>
-          <p className="sms-hint"><Icon name="bolt" size={14} />{t.smsHint}</p>
           <button type="button" className="btn primary" disabled={!picked || !smsText.trim()}
             onClick={() => picked && dispatch({ type: "inboundSms", from: picked.phone, text: smsText })}>
             <Icon name="sms" size={16} />{t.smsSend}

@@ -1,7 +1,8 @@
 {
   "name": "tuuraus",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "Substitute planning demo for a cleaning company: React + TypeScript, Vercel functions, Postgres.",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,7 +17,7 @@
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
-    "lucide-react": "^1.84.0",
+    "@phosphor-icons/react": "^2.1.10",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
