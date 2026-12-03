@@ -13,7 +13,6 @@ const SMS = { from: "+358 40 000 0001", fi: "Huomenta, kuumetta yöllä. En pä�
 
 const COPY = {
   fi: {
-    time: "Arkiaamu 06.45",
     title: ["Siivooja sairastui", "Kolme kotia", "odottaa"],
     start: "Aloita aamu",
     code: "Lähdekoodi",
@@ -24,7 +23,6 @@ const COPY = {
     footnote: "Kuvitteellinen yritys, keksityt nimet. Ei yhteyttä oikeisiin järjestelmiin.",
   },
   en: {
-    time: "Weekday 6.45 am",
     title: ["A cleaner is sick", "Three homes are", "waiting"],
     start: "Start the morning",
     code: "Source code",
@@ -63,7 +61,6 @@ export function Intro({ onStart }: { onStart: () => void }) {
     <main className="intro">
       <section className="intro-top">
         <div className="intro-hero">
-          <p className="intro-eyebrow"><Icon name="clock" size={15} />{c.time}</p>
           <h2>{c.title[0]}<br />{c.title[1]} <span className="hl">{c.title[2]}</span></h2>
           <div className="intro-cta">
             <button type="button" className="btn primary" onClick={onStart}>{c.start}<Icon name="right" size={16} /></button>
