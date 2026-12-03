@@ -5,11 +5,10 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#ededeb" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0c0c0d" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ededeb" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tuuraus · demo</title>
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="light" />
     <meta name="description" content="Tuuraus: demo siivousyrityksen työnjohtoon. Kun siivooja sairastuu, sovellus ehdottaa perustellut tuuraajat, uudet ajat ja asiakasviestit viidessä vaiheessa." />
     <meta property="og:title" content="Tuuraus · tuuraajan haku, kun siivooja sairastuu" />
     <meta property="og:image" content="https://tuuraus.vercel.app/og.png" />
@@ -18,10 +17,9 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:description" content="Demo: tuuraajan haku, aikataulun esikatselu, asiakasviestit ja yhteenveto viidessä vaiheessa." />
     <script>
-      // Set the theme before the first paint, so dark mode never flashes white.
+      // Light by default; dark only when chosen in settings. Set before the first paint to avoid a flash.
       (function () {
-        var saved = localStorage.getItem("tuuraus-theme");
-        var dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        var dark = localStorage.getItem("tuuraus-theme") === "dark";
         document.documentElement.dataset.theme = dark ? "dark" : "light";
       })();
     </script>

@@ -15,7 +15,6 @@ const COPY = {
   fi: {
     time: "Arkiaamu 06.45",
     title: ["Siivooja sairastui", "Kolme kotia", "odottaa"],
-    lead: "Tuuraus löytää tuuraajat, kertoo asiakkaille ja pitää laatulupauksen.",
     start: "Aloita aamu",
     code: "Lähdekoodi",
     auto: "Autopilotti",
@@ -48,7 +47,6 @@ const COPY = {
   en: {
     time: "Weekday 6.45 am",
     title: ["A cleaner is sick", "Three homes are", "waiting"],
-    lead: "Tuuraus finds substitutes, tells the customers and keeps the quality promise.",
     start: "Start the morning",
     code: "Source code",
     auto: "Autopilot",
@@ -111,7 +109,6 @@ export function Intro({ onStart }: { onStart: () => void }) {
         <div className="intro-hero">
           <p className="intro-eyebrow"><Icon name="clock" size={15} />{c.time}</p>
           <h2>{c.title[0]}<br />{c.title[1]} <span className="hl">{c.title[2]}</span></h2>
-          <p className="intro-lead">{c.lead}</p>
           <div className="intro-cta">
             <button type="button" className="btn primary" onClick={onStart}>{c.start}<Icon name="right" size={16} /></button>
             <a className="btn secondary" href="https://github.com/Arsham1ho/tuuraus" target="_blank" rel="noopener"><Icon name="code" size={16} />{c.code}</a>

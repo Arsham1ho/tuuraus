@@ -76,7 +76,7 @@ export function StepPanel(p: PanelProps) {
     return (
       <div className="panel flow-step">
         <header className="p-head">
-          <span className={`status${flow.auto ? " t-accent" : ""}`}>{flow.auto ? t.autoBadge : t.flowStepAria(2, t.flowSteps[1])}</span>
+          {flow.auto && <span className="status t-accent">{t.autoBadge}</span>}
           <h2>{flow.auto ? t.s2AutoTitle(aff.length - open.length, aff.length) : open.length ? t.s2Title(open.length) : t.s2AllDone}</h2>
         </header>
         <ul className="aff">
@@ -118,7 +118,7 @@ export function StepPanel(p: PanelProps) {
     return (
       <div className="panel flow-step">
         <div className="progress">
-          <span className="status">{current ? t.s3Progress(solved + 1, aff.length) : t.flowStepAria(3, t.flowSteps[2])}</span>
+          <span className="status">{current ? t.s3Progress(solved + 1, aff.length) : null}</span>
           <div className="dots" aria-hidden="true">
             {aff.map((v) => <span key={v.id} className={v.status === "avoin" ? (v === current ? "dot now" : "dot") : "dot ok"} />)}
           </div>
@@ -147,7 +147,6 @@ export function StepPanel(p: PanelProps) {
     return (
       <div className="panel flow-step">
         <header className="p-head">
-          <span className="status">{t.flowStepAria(4, t.flowSteps[3])}</span>
           <h2>{allSent ? t.s4AllSent : t.s4Title}</h2>
 
         </header>
@@ -168,7 +167,6 @@ export function StepPanel(p: PanelProps) {
   return (
     <div className="panel flow-step">
       <header className="p-head">
-        <span className="status">{t.flowStepAria(5, t.flowSteps[4])}</span>
         <h2>{t.s5Title}</h2>
         {cleaner && <p className="p-when">{t.s5Lead(cleaner.name, span)}</p>}
       </header>
@@ -240,7 +238,6 @@ function StepOne({ state, dispatch }: PanelProps) {
   return (
     <div className="panel flow-step">
       <header className="p-head">
-        <span className="status">{t.flowStepAria(1, t.flowSteps[0])}</span>
         <h2>{t.s1Title}</h2>
       </header>
       <Segmented ariaLabel={t.s1Title} value={mode} onChange={setMode}
